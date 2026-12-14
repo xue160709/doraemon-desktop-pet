@@ -18,8 +18,8 @@ pub fn install(app: &tauri::App) {
             std::process::exit(1);
         }
         if s.contains("PASS") {
-            if count.load(std::sync::atomic::Ordering::Relaxed) != 7 {
-                eprintln!("Expected seven independent WebView acknowledgements");
+            if count.load(std::sync::atomic::Ordering::Relaxed) != 8 {
+                eprintln!("Expected eight independent WebView acknowledgements");
                 std::process::exit(1);
             }
             handle.exit(0);
@@ -106,6 +106,24 @@ pub fn install(app: &tauri::App) {
             .eval("$('#options').click(); $('[data-width=\"192\"]').click()")
             .unwrap();
         wait();
+        panel
+            .eval(format!(
+                r#"
+          const source = $('#repository')
+          requireCheck(source.href === '{}' && source.clientWidth > 0 && source.target === '_blank',
+            'visible GitHub link matches native browser destination')
+        "#,
+                env!("CARGO_PKG_REPOSITORY")
+            ))
+            .unwrap();
+        // Opening an external browser is opt-in for local integration checks.
+        if std::env::var_os("DORA_TEST_OPEN_REPOSITORY").is_some() {
+            panel.eval("$('#repository').click()").unwrap();
+            thread::sleep(Duration::from_secs(2));
+            panel
+                .eval("if ($('#repository-error').open) report('FAIL system browser launch')")
+                .unwrap();
+        }
         let (w, h) = size(&pet).unwrap();
         if (w, h) != (192., 216.) {
             eprintln!("Invalid native size {w}x{h}");

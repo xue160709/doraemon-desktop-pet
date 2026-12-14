@@ -3,6 +3,7 @@ name = "dora-pet"
 version = "1.0.0"
 edition = "2021"
 license = "MIT"
+repository = "https://github.com/xue160709/doraemon-desktop-pet"
 rust-version = "1.89"
 
 [build-dependencies]
@@ -12,6 +13,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["macos-private-api", "tray-icon", "image-png"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+open = "5"
 
 [profile.release]
 strip = true

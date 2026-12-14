@@ -6,7 +6,9 @@ const original=__CATALOG__
 const [labels,faces,motionGroups,expressionGroups]=catalogs[lang]?.map(group=>group.split('|')) ??
   [null,original.faces,original.motionGroups,original.expressionGroups]
 const moves=original.moves.map((move,i)=>({...move,label:labels?.[i]??move.label}))
+const repository='https://github.com/xue160709/doraemon-desktop-pet'
 const paths={
+  external:'M14 4h6v6M20 4 10 14M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5',
   close:'M6 6l12 12M6 18 18 6',
   back:'m14 6-6 6 6 6',
   settings:'M10 3h4l.7 2.3 2.2 1.2 2.3-.6 2 3.5-1.7 1.7v2.1l1.7 1.7-2 3.4-2.3-.6-2.2 1.2-.7 2.2h-4l-.7-2.2-2.2-1.2-2.3.6-2-3.4 1.7-1.7v-2.1L2.8 9.4l2-3.5 2.3.6 2.2-1.2ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
@@ -63,8 +65,16 @@ root.innerHTML=`
       <div class="help">${t('点鼻子打喷嚏，摸肚子哈哈笑。双击跳跃，拖动换位置，右键打开面板。')}</div>
       <div class="notice">
         <strong>${t('完全免费')}</strong>
+        <a id="repository" href="${repository}" title="${repository}" target="_blank" rel="noopener noreferrer">${t('GitHub 源码')}${icon('external')}</a>
         <button id="disclaimer" aria-haspopup="dialog">${t('免责声明')} ›</button>
       </div>
+      <dialog id="repository-error" aria-labelledby="repository-message">
+        <form method="dialog">
+          <label id="repository-message" for="repository-url">${t('无法打开浏览器，请复制链接')}</label>
+          <input id="repository-url" value="${repository}" readonly>
+          <button>${t('知道了')}</button>
+        </form>
+      </dialog>
       <dialog id="terms" aria-labelledby="terms-title">
         <h2 id="terms-title">${t('免责声明')}</h2>
         <strong>${t('完全免费')}</strong>
@@ -205,12 +215,22 @@ $('#home').onclick=()=>{
 }
 $('#quit').onclick=()=>native('quit')
 $('#quit').hidden=!desktop
+const repositoryError=$('#repository-error')
+if(desktop) $('#repository').onclick=async event=>{
+  event.preventDefault()
+  try {
+    await native('open_repository')
+  } catch {
+    repositoryError.showModal()
+    $('#repository-url').select()
+  }
+}
 const terms=$('#terms')
 $('#disclaimer').onclick=()=>terms.showModal()
 $('#acknowledge').onclick=()=>terms.close()
 root.oncontextmenu=e=>e.preventDefault()
 document.addEventListener('keydown',e=>{
-  if(terms.open || (!desktop && !root.contains(e.target))) return
+  if(terms.open || repositoryError.open || (!desktop && !root.contains(e.target))) return
   if(e.key==='Escape') {
     e.stopImmediatePropagation()
     settings ? options(false) : pocket(false)

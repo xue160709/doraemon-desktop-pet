@@ -293,6 +293,15 @@ fn drag_pet(window: WebviewWindow, grab: Point, finish: bool) -> Result<()> {
 fn ready(app: AppHandle) -> Result<()> {
     show_pet(&app)
 }
+// Keep the destination fixed in Cargo.toml. The webview cannot supply a URL or command.
+#[tauri::command]
+async fn open_repository(window: WebviewWindow) -> Result<()> {
+    if window.label() != "panel" {
+        return Err("Only the settings panel can open the repository".into());
+    }
+    open::that(env!("CARGO_PKG_REPOSITORY")).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn quit(app: AppHandle) {
     app.exit(0);
@@ -350,6 +359,7 @@ fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             localize_menu,
+            open_repository,
             pointer,
             hit_test,
             drag_pet,

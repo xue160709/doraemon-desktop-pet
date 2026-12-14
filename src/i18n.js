@@ -6,6 +6,8 @@ export function resolveLanguage(choice, system) {
 }
 const phrases = {
   '完全免费':['100% free','完全無料','완전 무료'],
+  'GitHub 源码':['GitHub source','GitHub ソース','GitHub 소스'],
+  '无法打开浏览器，请复制链接':['Unable to open the browser. Copy the link below.','ブラウザを開けません。リンクをコピーしてください。','브라우저를 열 수 없습니다. 링크를 복사해 주세요.'],
   '免责声明':['Disclaimer','免責事項','면책 안내'],
   '下载、安装和使用均免费。所有动作、表情和功能都无需付费，无内购、无订阅。':['Free to download, install and use. All actions, expressions and features are included. No purchases or subscriptions.','ダウンロード、インストール、利用はすべて無料です。すべての動き・表情・機能を課金や定期購入なしで楽しめます。','다운로드, 설치, 사용 모두 무료입니다. 모든 동작과 표정, 기능을 결제나 구독 없이 이용할 수 있습니다.'],
   '这是非官方的爱好者作品，与哆啦 A 梦的权利人无关联，未经其背书。角色形象和商标归各自权利人所有。':['This unofficial fan project is not affiliated with or endorsed by the rights holders of Doraemon. Characters and trademarks belong to their respective owners.','本アプリは非公式のファン作品です。ドラえもんの権利者とは関係がなく、公認も受けていません。キャラクターや商標の権利は各権利者に帰属します。','이 앱은 비공식 팬 작품으로 도라에몽 권리자와 관련이 없으며 공식 승인을 받지 않았습니다. 캐릭터와 상표에 대한 권리는 각 권리자에게 있습니다.'],

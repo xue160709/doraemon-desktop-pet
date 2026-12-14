@@ -154,9 +154,14 @@ button[aria-checked="true"]:after { transform:translateX(15px) }
 
 .notice { display:flex; align-items:center; justify-content:space-between; height:34px; margin-bottom:3px }
 .notice strong,#terms strong { background:#e0f8ed; color:#076445; font-size:13px; padding:3px 9px; border-radius:8px }
-#disclaimer { color:#006bb1; padding:5px; font-size:13px }
-#terms { box-sizing:border-box; width:348px; max-height:410px; border:0; padding:21px; border-radius:19px; color:var(--ink); background:white; box-shadow:0 5px 25px #102a4840 }
-#terms::backdrop { background:#17334d50 }
+#disclaimer,#repository { color:#006bb1; padding:5px; font-size:13px; white-space:nowrap }
+#repository { display:inline-flex; align-items:center; gap:4px; text-decoration:none; border-radius:8px }
+#repository svg { width:14px; height:14px }
+#repository:hover { background:var(--tint); text-decoration:underline }
+#repository:focus-visible { outline:2px solid #1497ff; outline-offset:1px }
+#repository-url { display:block; width:100%; margin:12px 0; padding:7px; border:1px solid var(--line); border-radius:6px; font:inherit; user-select:text; -webkit-user-select:text }
+#terms,#repository-error { box-sizing:border-box; width:348px; max-height:410px; border:0; padding:21px; border-radius:19px; color:var(--ink); background:white; box-shadow:0 5px 25px #102a4840 }
+#terms::backdrop,#repository-error::backdrop { background:#17334d50 }
 #terms h2 { margin:0 0 13px; font-size:18px }
 #terms p { font-size:13px; line-height:1.55; margin:10px 0 }
-#acknowledge { width:100%; padding:8px; margin-top:5px; background:#006eb8; color:white; font-weight:600 }
+#acknowledge,#repository-error button { width:100%; padding:8px; margin-top:5px; background:#006eb8; color:white; font-weight:600 }

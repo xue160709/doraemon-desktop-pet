@@ -35,7 +35,7 @@ Download `windows-x64-setup.exe`. Run `Get-FileHash -Algorithm SHA256 .\Doraemon
 
 ## Play and customize
 
-Right-click Doraemon or use the hover button to open the panel. Select the gear → **Language** to choose English, 简体中文, 日本語, 한국어 or the system default. Unsupported system languages fall back to English. The disclaimer is in Settings.
+Right-click Doraemon or use the hover button to open the panel. Select the gear → **Language** to choose English, 简体中文, 日本語, 한국어 or the system default. Unsupported system languages fall back to English. Select **GitHub source** next to the disclaimer to open this repository in your default browser.
 
 | Gesture | Response |
 | --- | --- |
