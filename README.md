@@ -6,7 +6,9 @@
 
 一个用 Tauri 2 和 Three.js 做的 Windows 和 macOS 3D 桌宠。点一下红鼻子，它会打喷嚏。拖到屏幕边上，它会单脚站稳。忙起来时，可以让它闭眼睡一会儿。
 
-**[▶ 观看 30 秒演示《把童年，放回桌面。》](https://raw.githubusercontent.com/xue160709/doraemon-desktop-pet/main/videos/doraemon-desktop-pet.mp4)** · [查看视频文件](videos/doraemon-desktop-pet.mp4) · 1080p · 60 fps
+**把童年，放回桌面。**
+
+**[下载 30 秒演示视频](https://raw.githubusercontent.com/xue160709/doraemon-desktop-pet/main/videos/doraemon-desktop-pet.mp4)** · [MP4](videos/doraemon-desktop-pet.mp4) · 1080p · 60 fps · 31 MB
 
 [![动作面板与挥手问好的哆啦 A 梦](preview.png)](https://raw.githubusercontent.com/xue160709/doraemon-desktop-pet/main/videos/doraemon-desktop-pet.mp4)
 

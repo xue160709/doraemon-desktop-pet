@@ -4,7 +4,9 @@
 
 **100% free.** All 32 actions, 32 expressions and four sizes are included. No in-app purchases or subscriptions. This unofficial fan project has no affiliation with or endorsement from the rights holders. The original code is available under the [MIT License](LICENSE), without warranty. The license does not grant rights to third-party characters, models or trademarks.
 
-**[▶ Watch the 30-second demo · Bring childhood back to your desktop](https://raw.githubusercontent.com/xue160709/doraemon-desktop-pet/main/videos/doraemon-desktop-pet.mp4)** · [View video file](videos/doraemon-desktop-pet.mp4) · 1080p · 60 fps
+**Bring childhood back to your desktop**
+
+**[Download the 30-second demo](https://raw.githubusercontent.com/xue160709/doraemon-desktop-pet/main/videos/doraemon-desktop-pet.mp4)** · [MP4](videos/doraemon-desktop-pet.mp4) · 1080p · 60 fps · 31 MB
 
 [![Doraemon and the action panel](preview.png)](https://raw.githubusercontent.com/xue160709/doraemon-desktop-pet/main/videos/doraemon-desktop-pet.mp4)
 

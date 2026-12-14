@@ -4,7 +4,9 @@
 
 **완전 무료**입니다. 동작 32개, 표정 32개, 크기 4단계를 모두 무료로 이용할 수 있습니다. 앱 내 결제나 구독은 없습니다. 이 앱은 권리자와 관련이 없고 공식 승인을 받지 않은 팬 작품입니다. 자체 작성한 코드는 [MIT 라이선스](LICENSE)에 따라 보증 없이 제공됩니다. 캐릭터, 모델 및 상표에 관한 제3자의 권리는 이 라이선스에 포함되지 않습니다.
 
-**[▶ 30초 데모 보기 · 어린 시절을 다시 바탕화면에](https://raw.githubusercontent.com/xue160709/doraemon-desktop-pet/main/videos/doraemon-desktop-pet.mp4)** · [동영상 파일 보기](videos/doraemon-desktop-pet.mp4) · 1080p · 60 fps
+**어린 시절을 다시 바탕화면에**
+
+**[30초 데모 영상 다운로드](https://raw.githubusercontent.com/xue160709/doraemon-desktop-pet/main/videos/doraemon-desktop-pet.mp4)** · [MP4](videos/doraemon-desktop-pet.mp4) · 1080p · 60 fps · 31 MB
 
 [![도라에몽과 동작 패널](preview.png)](https://raw.githubusercontent.com/xue160709/doraemon-desktop-pet/main/videos/doraemon-desktop-pet.mp4)
 
