@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish the version in tauri.conf.json after both builds pass
+        description: Create a new release after both Mac architectures and Windows pass
         type: boolean
         default: false
 permissions:
@@ -14,7 +14,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        include:
+          - os: windows-latest
+            platform: windows-x64
+          - os: macos-latest
+            platform: macos-apple-silicon
+            arch: arm64
+          - os: macos-15-intel
+            platform: macos-intel
+            arch: x86_64
+    name: Build and test ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -45,18 +54,34 @@ jobs:
           $result = Start-Process -FilePath $setup[0].FullName -ArgumentList '/S','/D=C:\PetSmoke' -PassThru -Wait
           if ($result.ExitCode -ne 0 -or !(Test-Path 'C:\PetSmoke\dora-pet.exe')) { throw "Installation failed" }
           Copy-Item $setup[0].FullName "output/Doraemon-$env:VERSION-windows-x64-setup.exe"
-      - name: Build and verify macOS universal app
+      - name: Build native macOS app, PKG and DMG
         if: runner.os == 'macOS'
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
         run: |
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin
-          npm run tauri -- build --target universal-apple-darwin --bundles app -- --locked
-          app="src-tauri/target/universal-apple-darwin/release/bundle/macos/哆啦 A 梦.app"
+          set -euo pipefail
+          test "$(uname -m)" = "$EXPECTED_ARCH"
+          npm run tauri -- build --bundles app -- --locked
+          app="src-tauri/target/release/bundle/macos/哆啦 A 梦.app"
+          test "$(lipo -archs "$app/Contents/MacOS/dora-pet")" = "$EXPECTED_ARCH"
+          bash scripts/package-macos.sh "$app" output
+      - name: Install and verify the PKG on the matching Mac runner
+        if: runner.os == 'macOS'
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          base="$PWD/output/Doraemon-$VERSION-$PLATFORM"
+          test -s "$base.dmg"
+          sudo /usr/sbin/installer -pkg "$base.pkg" -target /
+          app="/Applications/哆啦 A 梦.app"
           codesign --verify --deep --strict "$app"
-          lipo "$app/Contents/MacOS/dora-pet" -verify_arch arm64 x86_64
-          ditto -c -k --sequesterRsrc --keepParent "$app" "output/Doraemon-$VERSION-macos-universal.zip"
+          test "$(lipo -archs "$app/Contents/MacOS/dora-pet")" = "$EXPECTED_ARCH"
+          cmp "src-tauri/target/release/bundle/macos/哆啦 A 梦.app/Contents/MacOS/dora-pet" "$app/Contents/MacOS/dora-pet"
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: ${{ runner.os }}
+          name: ${{ matrix.platform }}
           path: output/*
           if-no-files-found: error
           retention-days: 2
@@ -71,28 +96,29 @@ jobs:
         with:
           merge-multiple: true
           path: output
-      - name: Publish both packages with checksums
+      - uses: actions/checkout@v7.0.1
+        with:
+          path: source
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/release-notes.mjs
+            package.json
+          sparse-checkout-cone-mode: false
+      - name: Publish all five installers with checksums
         working-directory: output
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          mac=(Doraemon-*-macos-universal.zip)
-          [[ ${mac[0]} =~ ^Doraemon-([0-9]+\.[0-9]+\.[0-9]+)-macos-universal\.zip$ ]]
-          version=${BASH_REMATCH[1]}
-          win="Doraemon-$version-windows-x64-setup.exe"
-          sha256sum "${mac[0]}" "$win" > SHA256SUMS.txt
-          gh release create "v$version" "${mac[0]}" "$win" SHA256SUMS.txt \
+          version=$(node -p "require('../source/package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          packages=("Doraemon-$version-windows-x64-setup.exe")
+          for chip in apple-silicon intel; do
+            packages+=("Doraemon-$version-macos-$chip.pkg" "Doraemon-$version-macos-$chip.dmg")
+          done
+          sha256sum "${packages[@]}" > SHA256SUMS.txt
+          node ../source/scripts/release-notes.mjs "$version" "$GH_REPO" > release.md
+          gh release create "v$version" "${packages[@]}" SHA256SUMS.txt \
             --target "$GITHUB_SHA" --title "哆啦 A 梦 · Doraemon v$version" \
-            --notes '简体中文 · English · 日本語 · 한국어
-
-          完全免费 · 100% free · 完全無料 · 완전 무료
-
-          32 段动作、32 种表情和四档大小。右键角色 → 设置 → 语言，可切换界面语言。
-
-          - Windows x64 — Run the setup.exe installer. Unsigned.
-          - macOS 13+ (Apple silicon & Intel) — Unzip and move the app to Applications. Ad hoc signed, not notarized.
-          - SHA256SUMS.txt — SHA-256 checksums for both downloads.
-
-          项目代码使用 MIT 许可。角色及第三方素材的权利归各自权利人所有。'
+            --notes-file release.md
