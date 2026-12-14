@@ -4,7 +4,9 @@
 
 **完全無料**。32 種類の動きと 32 種類の表情、4 段階のサイズがすべて使えます。アプリ内課金や定期購入はありません。非公式のファン作品で、権利者との提携や公認はありません。オリジナルコードは [MIT ライセンス](LICENSE) の下で無保証で提供されます。キャラクター、モデル、商標に関する第三者の権利は含まれません。
 
-![ドラえもんと操作パネル](preview.png)
+**[▶ 30秒のデモを見る「子どもの頃の思い出を、デスクトップに。」](https://raw.githubusercontent.com/xue160709/doraemon-desktop-pet/main/videos/doraemon-desktop-pet.mp4)** · [動画ファイルを見る](videos/doraemon-desktop-pet.mp4) · 1080p · 60 fps
+
+[![ドラえもんと操作パネル](preview.png)](https://raw.githubusercontent.com/xue160709/doraemon-desktop-pet/main/videos/doraemon-desktop-pet.mp4)
 
 [動き一覧](previews/动作总览.png) · [表情一覧](previews/表情总览.png) · [透明ウィンドウ](previews/透明窗口.png) · [特大サイズ](previews/超大设置.png)
 
