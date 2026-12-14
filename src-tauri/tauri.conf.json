@@ -1,0 +1,48 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "哆啦 A 梦",
+  "version": "1.0.0",
+  "identifier": "com.chinesedora.desktoppet",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://127.0.0.1:14723",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "label": "pet", "title": "哆啦 A 梦", "url": "index.html",
+        "width": 256, "height": 288,
+        "decorations": false, "transparent": true, "shadow": false,
+        "resizable": false, "maximizable": false, "minimizable": false,
+        "alwaysOnTop": true, "skipTaskbar": true, "visible": false, "focus": false,
+        "acceptFirstMouse": true, "dragDropEnabled": false
+      },
+      {
+        "label": "panel", "title": "哆啦 A 梦", "url": "panel.html",
+        "width": 412, "height": 492,
+        "decorations": false, "transparent": true, "shadow": false,
+        "resizable": false, "maximizable": false, "minimizable": false,
+        "alwaysOnTop": true, "skipTaskbar": true, "visible": false, "focus": false,
+        "acceptFirstMouse": true, "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'",
+      "capabilities": [
+        {
+          "identifier": "pet-events",
+          "windows": ["pet", "panel"],
+          "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "core:event:allow-emit-to"]
+        }
+      ]
+    }
+  },
+  "bundle": {
+    "active": true, "targets": ["app"],
+    "icon": ["icons/icon.png", "icons/icon.icns"],
+    "macOS": { "minimumSystemVersion": "13.0", "signingIdentity": "-" }
+  }
+}

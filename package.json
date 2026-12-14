@@ -1,0 +1,26 @@
+{
+  "name": "dora-desktop-pet",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tauri dev",
+    "dev": "node scripts/build.mjs --serve",
+    "build": "node scripts/build.mjs",
+    "bundle": "tauri build --bundles app && node scripts/deliver.mjs",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "test:ui": "npm run build && node test/browser.mjs",
+    "tauri": "tauri",
+    "test:native": "npm run build && TAURI_CONFIG='{\"identifier\":\"com.chinesedora.desktoppet.check\"}' cargo run --manifest-path src-tauri/Cargo.toml --release --locked --features native-check"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.11.1",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.8.0",
+    "esbuild": "0.28.1",
+    "playwright-core": "1.63.0"
+  }
+}

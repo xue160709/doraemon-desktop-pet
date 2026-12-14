@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>哆啦 A 梦</title>
+<link rel="icon" href="portrait.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="pet" aria-label="哆啦 A 梦">
+    <div class="hint" hidden role="status"></div>
+    <canvas aria-label="点击角色互动，双击跳跃，拖动移动，右键打开动作面板" tabindex="0"></canvas>
+    <div id="effects" aria-hidden="true"></div>
+    <button id="quick" title="打开动作面板" aria-label="打开动作面板" tabindex="0">
+      <svg viewBox="0 0 24 24"><path d="M3 9h18c0 6-3.5 10-9 10S3 15 3 9Z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M6 5h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+    <div id="error" hidden>模型加载失败<button>重新载入</button></div>
+  </main>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
