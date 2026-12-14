@@ -12,14 +12,20 @@ https://github.com/user-attachments/assets/5ecaa1c1-579d-4eec-b2f2-d123de816bc2
 
 ## Download and install
 
-Get the matching file and `SHA256SUMS.txt` from [Releases](https://github.com/xue160709/doraemon-desktop-pet/releases/latest). While the repository is private, sign in with an account that has access. The source archives are for developers.
+Choose one installer from [Releases](https://github.com/xue160709/doraemon-desktop-pet/releases/latest) and get `SHA256SUMS.txt`. Quit the pet before upgrading. On a Mac, check **Apple menu → [About This Mac](https://support.apple.com/en-us/116943)**.
 
-### macOS 13 or later · Apple silicon and Intel
+| Device | Look for | Format |
+| --- | --- | --- |
+| Mac · Apple silicon (M series, arm64) | `macos-apple-silicon` | PKG or DMG |
+| Mac · Intel processor (x86_64) | `macos-intel` | PKG or DMG |
+| Windows x64 | `windows-x64-setup.exe` | EXE |
 
-The universal app has an ad hoc signature only. It has no Developer ID signature or Apple notarization. macOS may block the first launch.
+### macOS 13 or later
 
-1. Download the file ending in `macos-universal.zip`. In Terminal, type `shasum -a 256 ` with a trailing space, drag the ZIP into Terminal and press Return. Compare the result with the ZIP entry in `SHA256SUMS.txt`.
-2. If it matches, unzip the file, drag **哆啦 A 梦.app** to **Applications** and double-click it.
+The app is ad hoc signed, without a Developer ID signature or Apple notarization. The PKG and DMG are unsigned. macOS may block installation or the first launch.
+
+1. In Terminal, type `shasum -a 256`, add a space, drag the downloaded file into Terminal and press Return. Compare the result with the matching filename in `SHA256SUMS.txt`.
+2. If it matches, double-click the **PKG** and follow the installer, or open the **DMG**, drag **哆啦 A 梦.app** into **Applications** and eject the disk image. Use only one format. Launch the app from Applications.
 3. If macOS cannot verify the developer or check the app for malware, dismiss the alert. Only if you trust the source and verified the file, open **System Settings → Privacy & Security**, scroll to **Security**, select **Open Anyway** next to this app, then confirm **Open**. Authenticate if prompted.
 4. If that option is missing, try opening the app once more and check again. Managed Macs may require an administrator. If the checksum differs or macOS reports damage or malware, stop. Delete the file and verify the source. Keep system protections enabled. See [Apple Support](https://support.apple.com/en-us/102445).
 
@@ -56,4 +62,4 @@ npm start
 - macOS — `npm run bundle` creates `哆啦 A 梦.app`.
 - Windows — `npm run tauri -- build --bundles nsis` writes to `src-tauri/target/release/bundle/nsis/`.
 - Browser tests — `npx playwright-core install chromium`, then `npm run test:ui` and `node test/languages.mjs`. On macOS run `npm run test:native` for the native windows.
-- GitHub Actions — run **Desktop release** on main. Select **publish** to release both packages and checksums after verification. Keep signing material and credentials out of Git.
+- GitHub Actions — run **Desktop release** on main. Select **publish** to release two PKGs, two DMGs, the Windows EXE and checksums after independent Apple silicon, Intel and Windows installation tests. Keep signing material and credentials out of Git.

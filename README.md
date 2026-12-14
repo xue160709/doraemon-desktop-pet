@@ -14,27 +14,28 @@ https://github.com/user-attachments/assets/5ecaa1c1-579d-4eec-b2f2-d123de816bc2
 
 ## 下载安装
 
-从 [GitHub Releases](https://github.com/xue160709/doraemon-desktop-pet/releases/latest) 下载对应平台的文件。私有仓库需要先登录有访问权限的 GitHub 账号。
+打开 [GitHub Releases](https://github.com/xue160709/doraemon-desktop-pet/releases/latest)，从下载表中选择一个安装包，并下载 `SHA256SUMS.txt`。Mac 用户可在苹果菜单 → [关于本机](https://support.apple.com/zh-cn/116943) 查看芯片型号。
 
-| 平台 | 下载及安装 |
-| --- | --- |
-| Windows x64 | 运行以 `windows-x64-setup.exe` 结尾的安装程序，按提示安装。未做代码签名。 |
-| macOS 13+，Apple 芯片或 Intel | 解压 `macos-universal.zip`，将「哆啦 A 梦.app」拖到「应用程序」。使用临时签名，未经 Apple 公证。 |
+| 设备 | 文件名标识 | 选择一种格式 |
+| --- | --- | --- |
+| Mac · Apple 芯片（M 系列，arm64） | `macos-apple-silicon` | PKG 安装向导或 DMG 拖放安装 |
+| Mac · Intel 处理器（x86_64） | `macos-intel` | PKG 安装向导或 DMG 拖放安装 |
+| Windows x64 | `windows-x64-setup.exe` | EXE 安装向导 |
 
-系统可能提示无法验证开发者。可用 Release 附带的 `SHA256SUMS.txt` 核对文件。应用默认跟随系统语言，其他语言环境回退到英语。右键角色，点击齿轮，在「语言」中选择简体中文、English、日本語或 한국어。选择会保存在本机。
+更新前请先退出正在运行的桌宠。右键角色 → 齿轮 →「语言」可选简体中文、English、日本語、한국어 或跟随系统。未支持的系统语言默认显示英语，选择会保存在本机。
 
-### macOS 首次打开
+### Windows x64
 
-通用包只有临时签名，没有 Apple Developer ID 签名，也未经 Apple 公证。首次启动时，macOS 可能会阻止打开。
+安装程序未签名。在下载目录打开 PowerShell，执行 `Get-FileHash -Algorithm SHA256 .\Doraemon-1.0.0-windows-x64-setup.exe`，版本号按实际文件替换。请在确认来源可信且校验值与 EXE 对应的一行一致后，再运行安装程序。
 
-1. 在 [Releases](https://github.com/xue160709/doraemon-desktop-pet/releases/latest) 下载以 `macos-universal.zip` 结尾的压缩包和 `SHA256SUMS.txt`。打开「终端」，输入 `shasum -a 256`，再敲一个空格，将 ZIP 拖进终端并回车。核对输出是否与校验文件中 ZIP 对应的值完全一致。
-2. 核对一致后双击 ZIP 解压，把 **哆啦 A 梦.app** 拖到「应用程序」，再双击打开。
+### macOS 13 及以上
+
+应用只有临时签名，没有 Developer ID 签名，也未经 Apple 公证。PKG 和 DMG 均未签名。系统可能在打开安装包或首次启动时提示无法验证开发者。
+
+1. 打开「终端」，输入 `shasum -a 256`，再敲一个空格，将下载的 PKG 或 DMG 拖进终端并回车。核对结果是否与 `SHA256SUMS.txt` 中同名文件的值一致。
+2. 确认无误后，双击 **PKG** 并按向导安装到「应用程序」，或打开 **DMG** 将 **哆啦 A 梦.app** 拖到「应用程序」并推出磁盘映像。只需选择一种方式。最后从「应用程序」启动桌宠。
 3. 如果提示「无法验证开发者」或「Apple 无法检查 App 是不是包含恶意软件」，先关闭提示。仅在信任下载来源并已核对文件后，进入 **系统设置 → 隐私与安全性**，向下滚动到「安全性」，找到这个应用旁的 **仍要打开**，再选「打开」，按提示完成身份验证。
 4. 若没有这个按钮，重新尝试打开一次应用，再查看设置。受管理的 Mac 请联系管理员。如果校验值不同，或系统提示应用已损坏、含恶意软件或将损坏电脑，请停止安装，删除文件并核实来源。不要关闭系统安全保护。详见 [Apple 官方说明](https://support.apple.com/zh-cn/102445)。
-
-### Windows 安装
-
-在下载目录中打开 PowerShell，运行 `Get-FileHash -Algorithm SHA256 .\Doraemon-1.0.0-windows-x64-setup.exe`，版本号按实际文件替换。安装程序未签名，仅在信任来源且与校验文件中的 EXE 哈希一致时运行，按提示完成安装。
 
 ## 本地构建（macOS）
 
@@ -47,6 +48,8 @@ npm ci
 npm run bundle
 open "./哆啦 A 梦.app"
 ```
+
+如需生成当前 Mac 架构的安装包，运行 `bash scripts/package-macos.sh "./哆啦 A 梦.app" src-tauri/target/installers`。脚本会校验安装位置、处理器架构、包内程序和应用签名。
 
 首次构建需要联网下载依赖。构建完成后，双击项目根目录的 **哆啦 A 梦.app** 就能离线运行，也可以把它拖进「应用程序」。本地构建使用临时签名，未经 Apple 公证。
 
@@ -103,7 +106,7 @@ npm run test:native
 
 Windows x64 安装 Node.js 24、Rust stable MSVC、Visual Studio C++ 构建工具和 WebView2 后，运行 `npm ci` 和 `npm run tauri -- build --bundles nsis`。安装程序位于 `src-tauri/target/release/bundle/nsis/`。
 
-在 GitHub Actions 的 **Desktop release** 中选择 main 并运行。默认只构建和验证。勾选 **publish** 后，两个平台都通过才会创建版本标签并发布安装包与校验文件。发布新版本前同步更新 package.json、Tauri 配置、Cargo.toml 和锁文件中的版本号。工作流仅在发布任务中申请临时仓库写权限。请勿提交令牌、证书、私钥或本机配置。
+在 GitHub Actions 的 **Desktop release** 中选择 main 并运行。默认只构建和验证。勾选 **publish** 后，Apple 芯片 Mac、Intel Mac 和 Windows x64 会分别编译并测试安装。三项都通过后，工作流发布两组 PKG 和 DMG、一个 Windows EXE 及 SHA-256 校验文件。发布新版本前同步更新 package.json、Tauri 配置、Cargo.toml 和锁文件中的版本号。工作流仅在发布任务中申请临时仓库写权限。请勿提交令牌、证书、私钥或本机配置。
 
 `node test/languages.mjs` 检查四种语言的切换及卡片布局，需先构建前端并安装 Playwright Chromium。`node scripts/icons.mjs` 用内置 3D 模型生成应用头像，`node scripts/tray.mjs` 生成 macOS 菜单栏铃铛。
 

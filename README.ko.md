@@ -12,14 +12,20 @@ https://github.com/user-attachments/assets/5ecaa1c1-579d-4eec-b2f2-d123de816bc2
 
 ## 다운로드 및 설치
 
-[릴리스 페이지](https://github.com/xue160709/doraemon-desktop-pet/releases/latest)에서 운영체제에 맞는 파일과 `SHA256SUMS.txt`를 받으세요. 비공개 저장소에 접근하려면 권한이 있는 계정으로 로그인해야 합니다. Source code는 개발자용입니다.
+[릴리스 페이지](https://github.com/xue160709/doraemon-desktop-pet/releases/latest)에서 기기에 맞는 설치 파일 한 개와 `SHA256SUMS.txt`를 받으세요. 업데이트 전에는 앱을 종료하세요. Mac의 칩은 Apple 메뉴 → [이 Mac에 관하여](https://support.apple.com/ko-kr/116943)에서 확인할 수 있습니다.
 
-### macOS 13 이상 · Apple Silicon 및 Intel
+| 기기 | 파일 이름에 포함된 문구 | 형식 |
+| --- | --- | --- |
+| Mac · Apple Silicon(M 시리즈, arm64) | `macos-apple-silicon` | PKG 또는 DMG |
+| Mac · Intel 프로세서(x86_64) | `macos-intel` | PKG 또는 DMG |
+| Windows x64 | `windows-x64-setup.exe` | EXE |
 
-이 앱에는 임시 서명만 있으며 Developer ID 서명과 Apple 공증이 없습니다. 처음 실행할 때 macOS에서 차단할 수 있습니다.
+### macOS 13 이상
 
-1. 이름이 `macos-universal.zip`으로 끝나는 파일을 받으세요. 터미널에서 `shasum -a 256` 뒤에 공백을 한 칸 넣고 ZIP 파일을 터미널로 드래그한 뒤 Return 키를 누르세요. 결과를 `SHA256SUMS.txt`의 ZIP 항목과 비교하세요.
-2. 값이 일치하면 압축을 풀고 **哆啦 A 梦.app**을 **응용 프로그램** 폴더로 옮긴 다음 더블 클릭하세요.
+앱에는 임시 서명만 있으며 Developer ID 서명과 Apple 공증이 없습니다. PKG와 DMG는 서명되지 않았습니다. 설치하거나 처음 실행할 때 macOS에서 경고가 나타날 수 있습니다.
+
+1. 터미널에서 `shasum -a 256` 뒤에 공백을 한 칸 넣고 다운로드한 파일을 터미널로 드래그한 뒤 Return 키를 누르세요. 결과를 `SHA256SUMS.txt`에 있는 같은 파일 이름의 값과 비교하세요.
+2. 값이 일치하면 **PKG**를 더블 클릭한 뒤 설치 안내를 따르세요. **DMG**를 선택했다면 파일을 열고 **哆啦 A 梦.app**을 **응용 프로그램** 폴더로 옮긴 다음 디스크 이미지를 추출하세요. 두 방법 중 하나만 사용하면 됩니다. 응용 프로그램 폴더에서 앱을 실행하세요.
 3. 개발자를 확인할 수 없거나 악성 소프트웨어 여부를 확인할 수 없다는 알림이 나오면 닫으세요. 출처를 신뢰하고 파일을 확인한 경우에만 **시스템 설정 → 개인정보 보호 및 보안 → 보안**에서 해당 앱 옆의 **그래도 열기**를 클릭한 다음 **열기**를 선택하세요. 요청이 있으면 인증하세요.
 4. 버튼이 없으면 앱 실행을 다시 시도한 뒤 설정을 확인하세요. 관리되는 Mac은 관리자에게 문의하세요. 해시가 다르거나 파일 손상 또는 악성 소프트웨어 경고가 나오면 설치를 중단하고 파일을 삭제한 뒤 출처를 확인하세요. 시스템 보안 기능은 끄지 마세요. [Apple 지원](https://support.apple.com/ko-kr/102445)
 
@@ -56,4 +62,4 @@ npm start
 - macOS에서 `npm run bundle`을 실행하면 `哆啦 A 梦.app`이 생성됩니다.
 - Windows에서 `npm run tauri -- build --bundles nsis`를 실행하면 `src-tauri/target/release/bundle/nsis/`에 설치 파일이 생성됩니다.
 - `npx playwright-core install chromium`을 실행한 뒤 `npm run test:ui`와 `node test/languages.mjs`를 실행하세요. Mac에서는 `npm run test:native`로 앱 창을 테스트합니다.
-- GitHub Actions에서 main 브랜치의 **Desktop release**를 실행하세요. **publish**를 선택하면 두 플랫폼 모두 검증을 통과한 뒤 설치 파일과 체크섬을 배포합니다. 서명 키나 인증 정보를 Git에 저장하지 마세요.
+- GitHub Actions에서 main 브랜치의 **Desktop release**를 실행하세요. **publish**를 선택하면 Apple Silicon, Intel, Windows에서 각각 설치를 검증한 후 PKG와 DMG 각 2개, Windows EXE와 체크섬을 배포합니다. 서명 키나 인증 정보를 Git에 저장하지 마세요.

@@ -12,14 +12,20 @@ https://github.com/user-attachments/assets/5ecaa1c1-579d-4eec-b2f2-d123de816bc2
 
 ## ダウンロードとインストール
 
-[リリースページ](https://github.com/xue160709/doraemon-desktop-pet/releases/latest) から OS に合ったファイルと `SHA256SUMS.txt` をダウンロードします。非公開の間はアクセス権のあるアカウントでログインしてください。Source code は開発者向けです。
+[リリースページ](https://github.com/xue160709/doraemon-desktop-pet/releases/latest) からお使いの機種に合うファイルを 1 つと `SHA256SUMS.txt` をダウンロードします。アップデートの前にアプリを終了してください。Mac のチップは Apple メニュー → [この Mac について](https://support.apple.com/ja-jp/116943) で確認できます。
 
-### macOS 13 以降 · Apple シリコンおよび Intel
+| 機種 | ファイル名の目印 | 形式 |
+| --- | --- | --- |
+| Mac · Apple シリコン（M シリーズ、arm64） | `macos-apple-silicon` | PKG または DMG |
+| Mac · Intel プロセッサ（x86_64） | `macos-intel` | PKG または DMG |
+| Windows x64 | `windows-x64-setup.exe` | EXE |
 
-このアプリはアドホック署名のみで、Developer ID による署名と Apple の公証はありません。初回起動時に macOS がアプリをブロックする場合があります。
+### macOS 13 以降
 
-1. ファイル名が `macos-universal.zip` で終わる ZIP をダウンロードします。ターミナルで `shasum -a 256` の後に半角スペースを入れ、ZIP をドラッグして Return キーを押します。`SHA256SUMS.txt` の ZIP の値と照合します。
-2. 一致したら ZIP を展開し、**哆啦 A 梦.app** を「アプリケーション」にドラッグしてダブルクリックします。
+アプリはアドホック署名のみで、Developer ID による署名と Apple の公証はありません。PKG と DMG は未署名です。インストール時や初回起動時に macOS が警告を表示する場合があります。
+
+1. ターミナルで `shasum -a 256` の後に半角スペースを入れ、ダウンロードしたファイルをドラッグして Return キーを押します。`SHA256SUMS.txt` にある同じファイル名の値と照合します。
+2. 一致したら **PKG** をダブルクリックして案内に従います。**DMG** を選んだ場合は、開いて **哆啦 A 梦.app** を「アプリケーション」にドラッグし、ディスクイメージを取り出します。どちらか一方でインストールし、「アプリケーション」から起動します。
 3. 開発元を確認できない、または悪質なソフトウェアの有無を確認できないという警告が出たら閉じます。入手元を信頼でき、ファイルを確認した場合に限り、**システム設定 → プライバシーとセキュリティ → セキュリティ** でこのアプリの **「このまま開く」** をクリックし、「開く」を選びます。必要に応じて認証します。
 4. ボタンがなければ、もう一度アプリを開いてから設定を確認します。管理対象の Mac では管理者に相談してください。ハッシュが違う場合や、破損・マルウェアの警告が出た場合は中止し、ファイルを削除して入手元を確認してください。セキュリティ機能は無効にしないでください。[Apple サポート](https://support.apple.com/ja-jp/102445)
 
@@ -56,4 +62,4 @@ npm start
 - macOS では `npm run bundle` で `哆啦 A 梦.app` を作成します。
 - Windows では `npm run tauri -- build --bundles nsis` で `src-tauri/target/release/bundle/nsis/` に出力します。
 - `npx playwright-core install chromium` の後、`npm run test:ui` と `node test/languages.mjs` を実行します。Mac の実機テストは `npm run test:native` です。
-- GitHub Actions の **Desktop release** を main で実行します。**publish** を選ぶと、両方の検証後にパッケージとチェックサムを公開します。秘密鍵や認証情報を Git に保存しないでください。
+- GitHub Actions の **Desktop release** を main で実行します。**publish** を選ぶと、Apple シリコン、Intel、Windows の各環境でインストールを検証した後、PKG と DMG を各 2 本、Windows 用 EXE とチェックサムを公開します。秘密鍵や認証情報を Git に保存しないでください。
