@@ -1,14 +1,12 @@
+https://github.com/user-attachments/assets/5ecaa1c1-579d-4eec-b2f2-d123de816bc2
+
 [简体中文](README.md) · [English](README.en.md) · **日本語** · [한국어](README.ko.md)
 
 # ドラえもん デスクトップペット
 
 **完全無料**。32 種類の動きと 32 種類の表情、4 段階のサイズがすべて使えます。アプリ内課金や定期購入はありません。非公式のファン作品で、権利者との提携や公認はありません。オリジナルコードは [MIT ライセンス](LICENSE) の下で無保証で提供されます。キャラクター、モデル、商標に関する第三者の権利は含まれません。
 
-**子どもの頃の思い出を、デスクトップに。**
-
-**[30秒のデモ動画をダウンロード](https://raw.githubusercontent.com/xue160709/doraemon-desktop-pet/main/videos/doraemon-desktop-pet.mp4)** · [MP4](videos/doraemon-desktop-pet.mp4) · 1080p · 60 fps · 31 MB
-
-[![ドラえもんと操作パネル](preview.png)](https://raw.githubusercontent.com/xue160709/doraemon-desktop-pet/main/videos/doraemon-desktop-pet.mp4)
+![ドラえもんと操作パネル](preview.png)
 
 [動き一覧](previews/动作总览.png) · [表情一覧](previews/表情总览.png) · [透明ウィンドウ](previews/透明窗口.png) · [特大サイズ](previews/超大设置.png)
 

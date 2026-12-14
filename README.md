@@ -1,3 +1,5 @@
+https://github.com/user-attachments/assets/5ecaa1c1-579d-4eec-b2f2-d123de816bc2
+
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
 # 哆啦 A 梦 · Doraemon Desktop Pet
@@ -6,11 +8,7 @@
 
 一个用 Tauri 2 和 Three.js 做的 Windows 和 macOS 3D 桌宠。点一下红鼻子，它会打喷嚏。拖到屏幕边上，它会单脚站稳。忙起来时，可以让它闭眼睡一会儿。
 
-**把童年，放回桌面。**
-
-**[下载 30 秒演示视频](https://raw.githubusercontent.com/xue160709/doraemon-desktop-pet/main/videos/doraemon-desktop-pet.mp4)** · [MP4](videos/doraemon-desktop-pet.mp4) · 1080p · 60 fps · 31 MB
-
-[![动作面板与挥手问好的哆啦 A 梦](preview.png)](https://raw.githubusercontent.com/xue160709/doraemon-desktop-pet/main/videos/doraemon-desktop-pet.mp4)
+![动作面板与挥手问好的哆啦 A 梦](preview.png)
 
 [32 段动作](previews/动作总览.png) · [32 种表情](previews/表情总览.png) · [透明窗口实拍](previews/透明窗口.png) · [超大模式](previews/超大设置.png)
 
