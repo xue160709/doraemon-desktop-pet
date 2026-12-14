@@ -15,6 +15,7 @@ function send(target,name,detail) {
   window.dispatchEvent(new CustomEvent(name,{detail}))
 }
 export const dispatch = (type,value) => send('pet','pet-command',{type,value})
+export const restartUpdate = version => send('panel','update-restart',version)
 export const publish = state => send('panel','pet-state',{...state})
 export function pocket(open) {
   if(desktop) return native('pocket',{open})

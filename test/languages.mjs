@@ -33,7 +33,34 @@ try {
     assert.ok(await link.isVisible())
     assert.ok(await page.evaluate(()=>document.querySelector('#home').getBoundingClientRect().bottom<=document.querySelector('.sheet').getBoundingClientRect().bottom))
     await page.click('[data-width="256"]')
-    await page.click('#options')
+    await page.evaluate(()=>{
+      const $=s=>document.querySelector(s)
+      const fit=selector=>{
+        const bottom=$('.sheet').getBoundingClientRect().bottom-4
+        for(const item of $(selector).querySelectorAll('button, p, label, strong')) {
+          const r=item.getBoundingClientRect()
+          if(r.width && (r.bottom>bottom || item.scrollWidth>item.clientWidth+2))
+            throw Error('Overflow in '+selector+' '+item.textContent)
+        }
+      }
+      fit('#settings')
+      $('#story-link').click()
+      fit('#story-page')
+      $('#snack-tab').click()
+      fit('#story-page')
+      $('#desk-tab').click()
+      fit('#story-page')
+      $('#options').click()
+      $('#system-link').click()
+      fit('#system-page')
+      $('#options').click()
+      $('#options').click()
+      $('#clock').click()
+      fit('#clock-page')
+      $('#pomodoro').click()
+      fit('#clock-page')
+      $('#options').click()
+    })
     for(const tab of ['moves','faces']){
       await page.click('#'+tab)
       for(let i=0;i<4;i++){

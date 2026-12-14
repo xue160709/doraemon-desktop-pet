@@ -1,0 +1,1780 @@
+{
+  "version": 1,
+  "clips": [
+    {
+      "id": "TapWait",
+      "label": "轻敲两拍，留一拍",
+      "story": [
+        "01",
+        "05"
+      ],
+      "duration": 6.6,
+      "view": [
+        18,
+        16,
+        4.5
+      ],
+      "window": [
+        1.6,
+        5.6
+      ],
+      "markers": [
+        {
+          "at": 0.3,
+          "event": "look.down"
+        },
+        {
+          "at": 0.7,
+          "event": "tap",
+          "node": "Foot_R",
+          "beat": 1
+        },
+        {
+          "at": 1.2,
+          "event": "tap",
+          "node": "Foot_L",
+          "beat": 2
+        },
+        {
+          "at": 1.6,
+          "event": "wait.open",
+          "node": "Foot_R",
+          "accept": [
+            "bell",
+            "head",
+            "drop"
+          ]
+        },
+        {
+          "at": 5.6,
+          "event": "wait.close"
+        },
+        {
+          "at": 5.9,
+          "event": "land",
+          "node": "Foot_R",
+          "beat": 3,
+          "branch": "timeout",
+          "soft": true
+        },
+        {
+          "at": 6.3,
+          "event": "settled"
+        }
+      ],
+      "file": "clips/TapWait.glb",
+      "posterAt": 1.9,
+      "bytes": 199328,
+      "sha256": "6ceac6f7ed78f4064dd27fac4ce43d1faaac9d942221cf6d550aef35c00e9b47",
+      "loop": false
+    },
+    {
+      "id": "PatWait",
+      "label": "低头等摸头",
+      "story": [
+        "01",
+        "06"
+      ],
+      "duration": 4.4,
+      "view": [
+        3,
+        2,
+        5
+      ],
+      "window": [
+        1.2,
+        3.6
+      ],
+      "markers": [
+        {
+          "at": 0.4,
+          "event": "look.up"
+        },
+        {
+          "at": 1.2,
+          "event": "wait.open",
+          "node": "Crown",
+          "accept": [
+            "head"
+          ]
+        },
+        {
+          "at": 1.7,
+          "event": "eyes.close"
+        },
+        {
+          "at": 2.8,
+          "event": "eyes.peek"
+        },
+        {
+          "at": 3.6,
+          "event": "wait.close"
+        },
+        {
+          "at": 4.2,
+          "event": "settled"
+        }
+      ],
+      "file": "clips/PatWait.glb",
+      "posterAt": 2,
+      "bytes": 88772,
+      "sha256": "73c24005c68711836e8d0fbf645f9c78f63b6e2dcac1e25df1c69dffe33137d9",
+      "loop": false
+    },
+    {
+      "id": "SulkPeek",
+      "label": "赌气背过脸，悄悄回看",
+      "story": [
+        "04"
+      ],
+      "duration": 4.2,
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "window": [
+        1,
+        3.5
+      ],
+      "markers": [
+        {
+          "at": 0.3,
+          "event": "pout"
+        },
+        {
+          "at": 1,
+          "event": "wait.open",
+          "accept": [
+            "head",
+            "hand"
+          ]
+        },
+        {
+          "at": 1.9,
+          "event": "eyes.peek"
+        },
+        {
+          "at": 2.5,
+          "event": "peek.back"
+        },
+        {
+          "at": 3.2,
+          "event": "turn.away"
+        },
+        {
+          "at": 3.5,
+          "event": "wait.close"
+        },
+        {
+          "at": 4.2,
+          "event": "settled"
+        }
+      ],
+      "file": "clips/SulkPeek.glb",
+      "posterAt": 2.5,
+      "bytes": 92200,
+      "sha256": "4972cb80b5b509a755a9edb308fd7bdf22f8b22878868c2b777101632ea882ce",
+      "loop": false
+    },
+    {
+      "id": "HandRetry",
+      "label": "右手缩回，又递给你",
+      "story": [
+        "04",
+        "11"
+      ],
+      "duration": 4.1,
+      "view": [
+        12,
+        8,
+        4.5
+      ],
+      "window": [
+        2.4,
+        3.4
+      ],
+      "markers": [
+        {
+          "at": 0.3,
+          "event": "hand.touch",
+          "node": "Hand_R"
+        },
+        {
+          "at": 0.8,
+          "event": "hand.withdraw",
+          "node": "Hand_R"
+        },
+        {
+          "at": 1.5,
+          "event": "hesitate"
+        },
+        {
+          "at": 2.4,
+          "event": "wait.open",
+          "node": "Hand_R",
+          "accept": [
+            "hand"
+          ]
+        },
+        {
+          "at": 2.7,
+          "event": "hand.offer",
+          "node": "Hand_R"
+        },
+        {
+          "at": 3.4,
+          "event": "wait.close"
+        },
+        {
+          "at": 4.1,
+          "event": "settled"
+        }
+      ],
+      "file": "clips/HandRetry.glb",
+      "posterAt": 2.6,
+      "bytes": 128540,
+      "sha256": "37a3e68549bd48aaf137361ef4a8362ed75de18d8bff53223c17cbc4182fd73d",
+      "loop": false
+    },
+    {
+      "id": "HandRetryL",
+      "label": "左手缩回，又递给你",
+      "story": [
+        "04",
+        "11"
+      ],
+      "duration": 4.1,
+      "view": [
+        -12,
+        -8,
+        4.5
+      ],
+      "window": [
+        2.4,
+        3.4
+      ],
+      "markers": [
+        {
+          "at": 0.3,
+          "event": "hand.touch",
+          "node": "Hand_L"
+        },
+        {
+          "at": 0.8,
+          "event": "hand.withdraw",
+          "node": "Hand_L"
+        },
+        {
+          "at": 1.5,
+          "event": "hesitate"
+        },
+        {
+          "at": 2.4,
+          "event": "wait.open",
+          "node": "Hand_L",
+          "accept": [
+            "hand"
+          ]
+        },
+        {
+          "at": 2.7,
+          "event": "hand.offer",
+          "node": "Hand_L"
+        },
+        {
+          "at": 3.4,
+          "event": "wait.close"
+        },
+        {
+          "at": 4.1,
+          "event": "settled"
+        }
+      ],
+      "file": "clips/HandRetryL.glb",
+      "posterAt": 2.6,
+      "bytes": 128548,
+      "sha256": "5c5f5cd3ec36dc189bf54216fc9e469e756378d3227c8e441d93064c2da69720",
+      "loop": false
+    },
+    {
+      "story": [
+        "日常"
+      ],
+      "view": [
+        -30,
+        -24,
+        4.5
+      ],
+      "id": "Typing",
+      "label": "认真打电脑",
+      "duration": 5.6,
+      "entry": "typingReady",
+      "exit": "typingReady",
+      "loop": true,
+      "props": [
+        "Computer"
+      ],
+      "markers": [
+        {
+          "at": 0.3,
+          "event": "key.touch",
+          "node": "Hand_R",
+          "key": "Key_0_1",
+          "kind": "type"
+        },
+        {
+          "at": 0.36666666666666664,
+          "event": "key.down",
+          "node": "Hand_R",
+          "key": "Key_0_1",
+          "kind": "type"
+        },
+        {
+          "at": 0.43333333333333335,
+          "event": "key.up",
+          "node": "Hand_R",
+          "key": "Key_0_1",
+          "kind": "type"
+        },
+        {
+          "at": 0.5333333333333333,
+          "event": "key.touch",
+          "node": "Hand_L",
+          "key": "Key_0_6",
+          "kind": "type"
+        },
+        {
+          "at": 0.6,
+          "event": "key.down",
+          "node": "Hand_L",
+          "key": "Key_0_6",
+          "kind": "type"
+        },
+        {
+          "at": 0.6666666666666666,
+          "event": "key.up",
+          "node": "Hand_L",
+          "key": "Key_0_6",
+          "kind": "type"
+        },
+        {
+          "at": 0.7333333333333333,
+          "event": "key.touch",
+          "node": "Hand_R",
+          "key": "Key_0_0",
+          "kind": "type"
+        },
+        {
+          "at": 0.8,
+          "event": "key.down",
+          "node": "Hand_R",
+          "key": "Key_0_0",
+          "kind": "type"
+        },
+        {
+          "at": 0.8666666666666667,
+          "event": "key.up",
+          "node": "Hand_R",
+          "key": "Key_0_0",
+          "kind": "type"
+        },
+        {
+          "at": 0.9666666666666667,
+          "event": "key.touch",
+          "node": "Hand_L",
+          "key": "Key_0_7",
+          "kind": "type"
+        },
+        {
+          "at": 1.0333333333333334,
+          "event": "key.down",
+          "node": "Hand_L",
+          "key": "Key_0_7",
+          "kind": "type"
+        },
+        {
+          "at": 1.1,
+          "event": "key.up",
+          "node": "Hand_L",
+          "key": "Key_0_7",
+          "kind": "type"
+        },
+        {
+          "at": 1.1666666666666667,
+          "event": "key.touch",
+          "node": "Hand_R",
+          "key": "Key_1_1",
+          "kind": "type"
+        },
+        {
+          "at": 1.2333333333333334,
+          "event": "key.down",
+          "node": "Hand_R",
+          "key": "Key_1_1",
+          "kind": "type"
+        },
+        {
+          "at": 1.3,
+          "event": "key.up",
+          "node": "Hand_R",
+          "key": "Key_1_1",
+          "kind": "type"
+        },
+        {
+          "at": 1.3666666666666667,
+          "event": "key.touch",
+          "node": "Hand_L",
+          "key": "Key_1_6",
+          "kind": "type"
+        },
+        {
+          "at": 1.4333333333333333,
+          "event": "key.down",
+          "node": "Hand_L",
+          "key": "Key_1_6",
+          "kind": "type"
+        },
+        {
+          "at": 1.5,
+          "event": "key.up",
+          "node": "Hand_L",
+          "key": "Key_1_6",
+          "kind": "type"
+        },
+        {
+          "at": 1.6,
+          "event": "key.touch",
+          "node": "Hand_R",
+          "key": "Key_0_0",
+          "kind": "type"
+        },
+        {
+          "at": 1.6666666666666667,
+          "event": "key.down",
+          "node": "Hand_R",
+          "key": "Key_0_0",
+          "kind": "type"
+        },
+        {
+          "at": 1.7333333333333334,
+          "event": "key.up",
+          "node": "Hand_R",
+          "key": "Key_0_0",
+          "kind": "type"
+        },
+        {
+          "at": 1.8333333333333333,
+          "event": "key.touch",
+          "node": "Hand_L",
+          "key": "Key_0_7",
+          "kind": "type"
+        },
+        {
+          "at": 1.9,
+          "event": "key.down",
+          "node": "Hand_L",
+          "key": "Key_0_7",
+          "kind": "type"
+        },
+        {
+          "at": 1.9666666666666666,
+          "event": "key.up",
+          "node": "Hand_L",
+          "key": "Key_0_7",
+          "kind": "type"
+        },
+        {
+          "at": 2.066666666666667,
+          "event": "key.touch",
+          "node": "Hand_R",
+          "key": "Key_0_1",
+          "kind": "type"
+        },
+        {
+          "at": 2.1333333333333333,
+          "event": "key.down",
+          "node": "Hand_R",
+          "key": "Key_0_1",
+          "kind": "type"
+        },
+        {
+          "at": 2.2,
+          "event": "key.up",
+          "node": "Hand_R",
+          "key": "Key_0_1",
+          "kind": "type"
+        },
+        {
+          "at": 2.4,
+          "event": "think"
+        },
+        {
+          "at": 3,
+          "event": "resume"
+        },
+        {
+          "at": 3.1333333333333333,
+          "event": "key.touch",
+          "node": "Hand_L",
+          "key": "Key_0_6",
+          "kind": "type"
+        },
+        {
+          "at": 3.2,
+          "event": "key.down",
+          "node": "Hand_L",
+          "key": "Key_0_6",
+          "kind": "type"
+        },
+        {
+          "at": 3.2666666666666666,
+          "event": "key.up",
+          "node": "Hand_L",
+          "key": "Key_0_6",
+          "kind": "type"
+        },
+        {
+          "at": 3.3666666666666667,
+          "event": "key.touch",
+          "node": "Hand_R",
+          "key": "Key_1_1",
+          "kind": "type"
+        },
+        {
+          "at": 3.433333333333333,
+          "event": "key.down",
+          "node": "Hand_R",
+          "key": "Key_1_1",
+          "kind": "type"
+        },
+        {
+          "at": 3.5,
+          "event": "key.up",
+          "node": "Hand_R",
+          "key": "Key_1_1",
+          "kind": "type"
+        },
+        {
+          "at": 3.566666666666667,
+          "event": "key.touch",
+          "node": "Hand_L",
+          "key": "Key_0_7",
+          "kind": "type"
+        },
+        {
+          "at": 3.6333333333333333,
+          "event": "key.down",
+          "node": "Hand_L",
+          "key": "Key_0_7",
+          "kind": "type"
+        },
+        {
+          "at": 3.7,
+          "event": "key.up",
+          "node": "Hand_L",
+          "key": "Key_0_7",
+          "kind": "type"
+        },
+        {
+          "at": 3.7666666666666666,
+          "event": "key.touch",
+          "node": "Hand_R",
+          "key": "Key_0_0",
+          "kind": "type"
+        },
+        {
+          "at": 3.8333333333333335,
+          "event": "key.down",
+          "node": "Hand_R",
+          "key": "Key_0_0",
+          "kind": "type"
+        },
+        {
+          "at": 3.9,
+          "event": "key.up",
+          "node": "Hand_R",
+          "key": "Key_0_0",
+          "kind": "type"
+        },
+        {
+          "at": 3.966666666666667,
+          "event": "key.touch",
+          "node": "Hand_L",
+          "key": "Key_1_6",
+          "kind": "type"
+        },
+        {
+          "at": 4.033333333333333,
+          "event": "key.down",
+          "node": "Hand_L",
+          "key": "Key_1_6",
+          "kind": "type"
+        },
+        {
+          "at": 4.1,
+          "event": "key.up",
+          "node": "Hand_L",
+          "key": "Key_1_6",
+          "kind": "type"
+        },
+        {
+          "at": 4.2,
+          "event": "key.touch",
+          "node": "Hand_R",
+          "key": "Key_0_1",
+          "kind": "type"
+        },
+        {
+          "at": 4.266666666666667,
+          "event": "key.down",
+          "node": "Hand_R",
+          "key": "Key_0_1",
+          "kind": "type"
+        },
+        {
+          "at": 4.333333333333333,
+          "event": "key.up",
+          "node": "Hand_R",
+          "key": "Key_0_1",
+          "kind": "type"
+        },
+        {
+          "at": 4.6,
+          "event": "key.touch",
+          "node": "Hand_R",
+          "key": "Key_1_0",
+          "kind": "enter"
+        },
+        {
+          "at": 4.666666666666667,
+          "event": "key.down",
+          "node": "Hand_R",
+          "key": "Key_1_0",
+          "kind": "enter"
+        },
+        {
+          "at": 4.733333333333333,
+          "event": "key.up",
+          "node": "Hand_R",
+          "key": "Key_1_0",
+          "kind": "enter"
+        },
+        {
+          "at": 4.9,
+          "event": "sent"
+        }
+      ],
+      "file": "clips/Typing.glb",
+      "posterAt": 1.45,
+      "bytes": 168476,
+      "sha256": "2466e9a14b0d68f6942a0daeb64181478042dc189b9869e12bc0769ed31eddd9"
+    },
+    {
+      "story": [
+        "进出"
+      ],
+      "duration": 2.2,
+      "props": [
+        "Copter"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "flight": true,
+      "id": "FlyOut",
+      "label": "竹蜻蜓飞走",
+      "entry": "idle",
+      "exit": "hidden",
+      "markers": [
+        {
+          "at": 0.1,
+          "event": "rotor.appear"
+        },
+        {
+          "at": 0.2,
+          "event": "rotor.start"
+        },
+        {
+          "at": 0.6,
+          "event": "crouch"
+        },
+        {
+          "at": 0.7,
+          "event": "takeoff"
+        },
+        {
+          "at": 1.8,
+          "event": "flight.clear"
+        },
+        {
+          "at": 2.2,
+          "event": "window.hide"
+        }
+      ],
+      "file": "clips/FlyOut.glb",
+      "posterAt": 0.84,
+      "bytes": 83912,
+      "sha256": "f5caaa69e5a3e05e4589c1501aab818707d5ae9ed080474b7461de6dde22d3e9",
+      "loop": false
+    },
+    {
+      "story": [
+        "进出"
+      ],
+      "duration": 2.2,
+      "props": [
+        "Copter"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "flight": true,
+      "id": "FlyIn",
+      "label": "竹蜻蜓飞回来",
+      "entry": "hidden",
+      "exit": "idle",
+      "markers": [
+        {
+          "at": 0.1,
+          "event": "approach"
+        },
+        {
+          "at": 0.43333333333333335,
+          "event": "flight.enter"
+        },
+        {
+          "at": 1.5,
+          "event": "land",
+          "node": "Foot_R",
+          "feet": [
+            "Foot_R",
+            "Foot_L"
+          ]
+        },
+        {
+          "at": 1.6,
+          "event": "cushion"
+        },
+        {
+          "at": 2,
+          "event": "rotor.stop"
+        },
+        {
+          "at": 2.1666666666666665,
+          "event": "rotor.hide"
+        },
+        {
+          "at": 2.2,
+          "event": "settled"
+        }
+      ],
+      "file": "clips/FlyIn.glb",
+      "posterAt": 1.35,
+      "bytes": 84008,
+      "sha256": "f73eb1d6bb6bab6b66a7ae3b81924f06bb1b44b1120e4b5f6aad37a2fffbb453",
+      "loop": false
+    },
+    {
+      "story": [
+        "07"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "id": "SnackTake",
+      "label": "从口袋掏出一个",
+      "props": [
+        "Dorayaki"
+      ],
+      "duration": 2.2,
+      "entry": "idle",
+      "exit": "whole",
+      "markers": [
+        {
+          "at": 0.7,
+          "event": "pocket.reach"
+        },
+        {
+          "at": 0.8,
+          "event": "snack.appear"
+        },
+        {
+          "at": 1.4,
+          "event": "snack.whole",
+          "piece": "Whole",
+          "hands": [
+            "Hand_L",
+            "Hand_R"
+          ]
+        },
+        {
+          "at": 2.2,
+          "event": "held"
+        }
+      ],
+      "file": "clips/SnackTake.glb",
+      "posterAt": 1.65,
+      "bytes": 80048,
+      "sha256": "0e738c46400abdec98837d750da59307400f934ff62a06407172b6b59a83e798",
+      "loop": false
+    },
+    {
+      "story": [
+        "07"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "id": "SnackSplit",
+      "label": "比一比，掰成一大一小",
+      "props": [
+        "Dorayaki"
+      ],
+      "duration": 3.6,
+      "entry": "whole",
+      "exit": "split",
+      "markers": [
+        {
+          "at": 0.4,
+          "event": "look.small"
+        },
+        {
+          "at": 1.1,
+          "event": "look.large"
+        },
+        {
+          "at": 1.9,
+          "event": "snack.split",
+          "pieces": [
+            "Large",
+            "Small"
+          ],
+          "large": "Hand_L",
+          "small": "Hand_R"
+        },
+        {
+          "at": 2.4,
+          "event": "snack.apart"
+        },
+        {
+          "at": 3.2,
+          "event": "look.large"
+        },
+        {
+          "at": 3.6,
+          "event": "held"
+        }
+      ],
+      "file": "clips/SnackSplit.glb",
+      "posterAt": 2.4,
+      "bytes": 122680,
+      "sha256": "b57c28c8117db2f5655a5ee1614936c79636c7a8be324e078a4b04ed4459a569",
+      "loop": false
+    },
+    {
+      "story": [
+        "07"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "id": "SnackTaste",
+      "label": "先吃掉小半个",
+      "props": [
+        "Dorayaki"
+      ],
+      "duration": 3.4,
+      "entry": "split",
+      "exit": "kept",
+      "markers": [
+        {
+          "at": 0.6,
+          "event": "look.small"
+        },
+        {
+          "at": 1.3,
+          "event": "snack.bite",
+          "piece": "Small",
+          "node": "Hand_R"
+        },
+        {
+          "at": 1.7,
+          "event": "snack.eaten",
+          "piece": "Small",
+          "remaining": "Large"
+        },
+        {
+          "at": 2.4,
+          "event": "swallow"
+        },
+        {
+          "at": 3.4,
+          "event": "held"
+        }
+      ],
+      "file": "clips/SnackTaste.glb",
+      "posterAt": 1.35,
+      "bytes": 108164,
+      "sha256": "0f5eb820895f059695e2fcf3d5cc6c575e3a4e07b079822810372ae2872a8109",
+      "loop": false
+    },
+    {
+      "story": [
+        "07"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "id": "SnackOffer",
+      "label": "舍不得，还是递给你",
+      "props": [
+        "Dorayaki"
+      ],
+      "duration": 4,
+      "entry": "kept",
+      "exit": "offered",
+      "window": [
+        2.1,
+        4
+      ],
+      "markers": [
+        {
+          "at": 0.8,
+          "event": "offer.try"
+        },
+        {
+          "at": 1.3,
+          "event": "offer.hesitate"
+        },
+        {
+          "at": 2.1,
+          "event": "wait.open",
+          "accept": [
+            "hand",
+            "snack"
+          ],
+          "node": "Hand_L",
+          "piece": "Large"
+        },
+        {
+          "at": 2.7,
+          "event": "look.away"
+        },
+        {
+          "at": 3.2,
+          "event": "eyes.peek"
+        },
+        {
+          "at": 4,
+          "event": "wait.close"
+        }
+      ],
+      "file": "clips/SnackOffer.glb",
+      "posterAt": 2.8,
+      "bytes": 108036,
+      "sha256": "dbf6b4fb64cd8f974e9bd4f01e60bdb3cfcaaf3021e2901a99a1c7229c046d86",
+      "loop": false
+    },
+    {
+      "story": [
+        "07"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "id": "SnackGive",
+      "label": "松开手，分给你",
+      "props": [
+        "Dorayaki"
+      ],
+      "duration": 2.3,
+      "entry": "offered",
+      "exit": "shared",
+      "markers": [
+        {
+          "at": 0.6,
+          "event": "hand.release",
+          "node": "Hand_L"
+        },
+        {
+          "at": 1,
+          "event": "snack.share",
+          "piece": "Large",
+          "branch": "accepted"
+        },
+        {
+          "at": 1.5,
+          "event": "celebrate"
+        },
+        {
+          "at": 2.3,
+          "event": "settled"
+        }
+      ],
+      "file": "clips/SnackGive.glb",
+      "posterAt": 1.52,
+      "bytes": 75316,
+      "sha256": "726c412fa1f28c45d261b821c9e2274a600ee3a9b295f5689bbe5cfb4c20335b",
+      "loop": false
+    },
+    {
+      "story": [
+        "07"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "id": "SnackRetract",
+      "label": "把递出的那半留起来",
+      "props": [
+        "Dorayaki"
+      ],
+      "duration": 1.8,
+      "entry": "offered",
+      "exit": "kept",
+      "markers": [
+        {
+          "at": 0.5,
+          "event": "eyes.peek"
+        },
+        {
+          "at": 0.8,
+          "event": "offer.withdraw"
+        },
+        {
+          "at": 1.8,
+          "event": "held"
+        }
+      ],
+      "file": "clips/SnackRetract.glb",
+      "posterAt": 1.12,
+      "bytes": 65472,
+      "sha256": "b195ba324091cab2c0a617c468888099344d3311608bb0014aeed68e74941161",
+      "loop": false
+    },
+    {
+      "story": [
+        "07"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "id": "SnackStow",
+      "label": "把大的包好，压个歪圆印",
+      "props": [
+        "Wrapper",
+        "Dorayaki"
+      ],
+      "duration": 5.3,
+      "entry": "kept",
+      "exit": "wrapped",
+      "markers": [
+        {
+          "at": 0.6,
+          "event": "paper.appear",
+          "node": "Hand_R"
+        },
+        {
+          "at": 1.7,
+          "event": "snack.place",
+          "piece": "Large"
+        },
+        {
+          "at": 1.8,
+          "event": "paper.fold"
+        },
+        {
+          "at": 3,
+          "event": "paper.closed"
+        },
+        {
+          "at": 3.6,
+          "event": "paper.seal",
+          "node": "Hand_R",
+          "part": "Seal"
+        },
+        {
+          "at": 4.1,
+          "event": "pocket.reach"
+        },
+        {
+          "at": 4.9,
+          "event": "snack.store",
+          "item": "Wrapped"
+        },
+        {
+          "at": 5.3,
+          "event": "settled"
+        }
+      ],
+      "file": "clips/SnackStow.glb",
+      "posterAt": 3.93,
+      "bytes": 160168,
+      "sha256": "71f3612dae4ec6aed661e6701eeb4121028c13209e4042f22af3c4ff4778498a",
+      "loop": false
+    },
+    {
+      "story": [
+        "07"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "id": "SnackOpen",
+      "label": "是昨天留下的那一半",
+      "props": [
+        "Wrapper",
+        "Dorayaki"
+      ],
+      "duration": 5.1,
+      "entry": "wrapped",
+      "exit": "kept",
+      "markers": [
+        {
+          "at": 0.4,
+          "event": "pocket.reach"
+        },
+        {
+          "at": 0.6,
+          "event": "parcel.appear"
+        },
+        {
+          "at": 1.4,
+          "event": "parcel.offer"
+        },
+        {
+          "at": 2.1,
+          "event": "eyes.peek"
+        },
+        {
+          "at": 2.5,
+          "event": "paper.unseal"
+        },
+        {
+          "at": 2.6,
+          "event": "snack.reveal",
+          "piece": "Large"
+        },
+        {
+          "at": 3.5,
+          "event": "paper.open"
+        },
+        {
+          "at": 4,
+          "event": "snack.lift",
+          "node": "Hand_L"
+        },
+        {
+          "at": 4.7,
+          "event": "paper.hide"
+        },
+        {
+          "at": 5.1,
+          "event": "held"
+        }
+      ],
+      "file": "clips/SnackOpen.glb",
+      "posterAt": 1.65,
+      "bytes": 161720,
+      "sha256": "b2bffbdb3d76fee052b1a4ef37f58fb19a7491fd257313e5b76feadd6686b500",
+      "loop": false
+    },
+    {
+      "story": [
+        "07"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "id": "PaperBlank",
+      "label": "已经分过，只有一张空纸",
+      "props": [
+        "Wrapper"
+      ],
+      "duration": 3.2,
+      "entry": "shared",
+      "exit": "empty",
+      "markers": [
+        {
+          "at": 0.5,
+          "event": "paper.appear"
+        },
+        {
+          "at": 1.2,
+          "event": "paper.unfold"
+        },
+        {
+          "at": 1.9,
+          "event": "paper.open",
+          "empty": true
+        },
+        {
+          "at": 2.8,
+          "event": "paper.empty"
+        },
+        {
+          "at": 3.2,
+          "event": "held"
+        }
+      ],
+      "file": "clips/PaperBlank.glb",
+      "posterAt": 1.82,
+      "bytes": 108132,
+      "sha256": "1aa7085769311182bb3ab7708877ef527b014f76d8f7dccbbe2e8f3dfe290af4",
+      "loop": false
+    },
+    {
+      "story": [
+        "07"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "id": "PaperOpen",
+      "label": "找来找去，只剩盖印的纸",
+      "props": [
+        "Wrapper"
+      ],
+      "duration": 3.2,
+      "entry": "eaten",
+      "exit": "empty",
+      "markers": [
+        {
+          "at": 0.5,
+          "event": "paper.appear"
+        },
+        {
+          "at": 1.2,
+          "event": "paper.unfold"
+        },
+        {
+          "at": 1.9,
+          "event": "paper.open",
+          "empty": true
+        },
+        {
+          "at": 2.8,
+          "event": "paper.empty"
+        },
+        {
+          "at": 3.2,
+          "event": "held"
+        }
+      ],
+      "file": "clips/PaperOpen.glb",
+      "posterAt": 1.82,
+      "bytes": 108064,
+      "sha256": "39dff65da751e6891afb5ab8489ed7ea209e245e3787eb4aa68c2897d8c63bc2",
+      "loop": false
+    },
+    {
+      "story": [
+        "07"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "id": "PaperFold",
+      "label": "把空纸叠起来",
+      "props": [
+        "Wrapper"
+      ],
+      "duration": 2.6,
+      "entry": "empty",
+      "exit": "paperSaved",
+      "markers": [
+        {
+          "at": 0.7,
+          "event": "paper.fold"
+        },
+        {
+          "at": 1.4,
+          "event": "paper.closed",
+          "empty": true
+        },
+        {
+          "at": 2.1,
+          "event": "paper.save"
+        },
+        {
+          "at": 2.6,
+          "event": "settled"
+        }
+      ],
+      "file": "clips/PaperFold.glb",
+      "posterAt": 1.48,
+      "bytes": 90088,
+      "sha256": "aed4ed3f54a8b01f05a4f68eb1a0a1c979a38b39a9a114f742354e1cc8f46713",
+      "loop": false
+    },
+    {
+      "story": [
+        "07"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "id": "PaperSketch",
+      "label": "画两个，把大的推给你",
+      "props": [
+        "Wrapper"
+      ],
+      "duration": 3.6,
+      "entry": "empty",
+      "exit": "drawing",
+      "markers": [
+        {
+          "at": 0.4,
+          "event": "paper.draw"
+        },
+        {
+          "at": 1.2,
+          "event": "paper.small"
+        },
+        {
+          "at": 2.1,
+          "event": "paper.drawing"
+        },
+        {
+          "at": 2.7,
+          "event": "drawing.offer",
+          "part": "CakesB"
+        },
+        {
+          "at": 3.6,
+          "event": "held"
+        }
+      ],
+      "file": "clips/PaperSketch.glb",
+      "posterAt": 2.94,
+      "bytes": 115152,
+      "sha256": "7c1f68fad176e041ff604754852c46d79b783f1d73095a14a2357235a60bc99f",
+      "loop": false
+    },
+    {
+      "story": [
+        "08",
+        "07"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "id": "SnackFinish",
+      "label": "忍不住，吃掉最后一口",
+      "props": [
+        "Dorayaki"
+      ],
+      "duration": 3.8,
+      "entry": "kept",
+      "exit": "eaten",
+      "markers": [
+        {
+          "at": 0.4,
+          "event": "look.large"
+        },
+        {
+          "at": 0.9,
+          "event": "eyes.peek"
+        },
+        {
+          "at": 1.5,
+          "event": "snack.bite",
+          "piece": "Large",
+          "node": "Hand_L"
+        },
+        {
+          "at": 2,
+          "event": "snack.finished",
+          "piece": "Large",
+          "remaining": null
+        },
+        {
+          "at": 2.6,
+          "event": "swallow"
+        },
+        {
+          "at": 3.1,
+          "event": "hand.empty"
+        },
+        {
+          "at": 3.8,
+          "event": "settled"
+        }
+      ],
+      "file": "clips/SnackFinish.glb",
+      "posterAt": 1.53,
+      "bytes": 115060,
+      "sha256": "76573847b43244189ba106352df0ee78ae44f67d9caa82b1790c9e2632a89495",
+      "loop": false
+    },
+    {
+      "story": [
+        "07",
+        "09"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "id": "PaperKeep",
+      "label": "把画好的两块饼收好",
+      "props": [
+        "Wrapper"
+      ],
+      "duration": 3,
+      "entry": "drawing",
+      "exit": "paperSaved",
+      "markers": [
+        {
+          "at": 0.4,
+          "event": "drawing.lower"
+        },
+        {
+          "at": 1.1,
+          "event": "paper.fold"
+        },
+        {
+          "at": 1.8,
+          "event": "paper.closed",
+          "art": "Drawing"
+        },
+        {
+          "at": 2.5,
+          "event": "paper.save",
+          "art": "Drawing"
+        },
+        {
+          "at": 3,
+          "event": "settled"
+        }
+      ],
+      "file": "clips/PaperKeep.glb",
+      "posterAt": 0.85,
+      "bytes": 100676,
+      "sha256": "2a998570d1fbf1d3b80f3943fd9d6d51f1b985da1d6d0bffb19331e510976475",
+      "loop": false
+    },
+    {
+      "story": [
+        "09"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "id": "PaperMap",
+      "label": "摊开地图，点点红叉",
+      "props": [
+        "Wrapper"
+      ],
+      "duration": 5.4,
+      "entry": "paperSaved",
+      "resumeFrom": [
+        "drawing"
+      ],
+      "exit": "mapped",
+      "markers": [
+        {
+          "at": 0.4,
+          "event": "pocket.reach"
+        },
+        {
+          "at": 0.6,
+          "event": "paper.appear"
+        },
+        {
+          "at": 1.3,
+          "event": "paper.unfold"
+        },
+        {
+          "at": 2.1,
+          "event": "map.open",
+          "part": "Map"
+        },
+        {
+          "at": 3.2,
+          "event": "map.point",
+          "node": "Hand_L",
+          "part": "MapEast",
+          "offset": [
+            0.096,
+            0.042,
+            0.002
+          ]
+        },
+        {
+          "at": 3.9,
+          "event": "look.up"
+        },
+        {
+          "at": 4.6,
+          "event": "map.lower"
+        },
+        {
+          "at": 5.1,
+          "event": "map.save"
+        },
+        {
+          "at": 5.4,
+          "event": "settled"
+        }
+      ],
+      "file": "clips/PaperMap.glb",
+      "posterAt": 2.39,
+      "bytes": 167600,
+      "sha256": "f89d91502ca79bf805d6a9c808d9ee585cecf81e13bbee0f5ac5de993ef3b75a",
+      "loop": false
+    }
+  ],
+  "props": [
+    {
+      "id": "Computer",
+      "label": "圆手球键盘与小电脑",
+      "file": "props/Computer.glb",
+      "anchor": "Root",
+      "root": "Computer",
+      "parts": [
+        "Stand",
+        "Keyboard",
+        "Display"
+      ],
+      "clips": [
+        "Typing"
+      ],
+      "states": [
+        "Ready"
+      ],
+      "keyTopM": 0.30600000000000005,
+      "keyHeightM": 0.029,
+      "travelM": 0.01,
+      "keys": [
+        "Key_0_1",
+        "Key_0_6",
+        "Key_0_0",
+        "Key_0_7",
+        "Key_1_1",
+        "Key_1_6",
+        "Key_1_0"
+      ],
+      "sha256": "373bb851fc5a293d3637bc3fca961c3a2ac3b0295feb7aa7db9f87dcfc1c7063",
+      "bytes": 593700
+    },
+    {
+      "id": "Copter",
+      "label": "竹蜻蜓",
+      "file": "props/Copter.glb",
+      "anchor": "Crown",
+      "root": "Copter",
+      "parts": [
+        "Cup",
+        "Post",
+        "Spin",
+        "BladeA",
+        "BladeB"
+      ],
+      "states": [
+        "Deployed",
+        "Stowed"
+      ],
+      "clips": [
+        "FlyOut",
+        "FlyIn"
+      ],
+      "radiusM": 0.241,
+      "offset": [
+        0,
+        0.057,
+        0.0048
+      ],
+      "sha256": "059c334d507837618f2f79dc3cf21b4372f7d4afd95634c257e9081445bfa01c",
+      "bytes": 162268
+    },
+    {
+      "id": "Dorayaki",
+      "file": "props/Dorayaki.glb",
+      "label": "一份铜锣烧",
+      "root": "Dorayaki",
+      "parts": [
+        "Large",
+        "Small"
+      ],
+      "hands": {
+        "Large": {
+          "node": "Hand_L",
+          "offset": [
+            0.218,
+            0.028,
+            -0.045
+          ]
+        },
+        "Small": {
+          "node": "Hand_R",
+          "offset": [
+            -0.218,
+            0.028,
+            -0.045
+          ]
+        }
+      },
+      "axes": "XY, face +Z",
+      "sizeM": [
+        0.312,
+        0.312,
+        0.113
+      ],
+      "anchor": "Spine",
+      "states": [
+        "Whole",
+        "Split",
+        "LargeOnly",
+        "SmallOnly"
+      ],
+      "clips": [
+        "SnackTake",
+        "SnackSplit",
+        "SnackTaste",
+        "SnackOffer",
+        "SnackGive",
+        "SnackRetract",
+        "SnackStow",
+        "SnackOpen",
+        "SnackFinish"
+      ],
+      "sha256": "58a58ccf9da509624b290c2604a499acf21ba54cbefe34bfca19ac5467138209",
+      "bytes": 1049340
+    },
+    {
+      "id": "Wrapper",
+      "file": "props/Wrapper.glb",
+      "label": "折纸包",
+      "root": "Paper",
+      "parts": [
+        "Panel",
+        "PageEast",
+        "PanelE",
+        "Seal",
+        "Map",
+        "MapEast",
+        "Letter",
+        "CakesA",
+        "CakesB"
+      ],
+      "hands": {
+        "left": {
+          "node": "Hand_L",
+          "offset": [
+            0.2405,
+            0,
+            0.018
+          ]
+        },
+        "right": {
+          "node": "Hand_R",
+          "offset": [
+            -0.2405,
+            0,
+            0.018
+          ]
+        }
+      },
+      "axes": "XY, face +Z",
+      "panelM": [
+        0.342,
+        0.222
+      ],
+      "seal": {
+        "parent": "FoldNorth",
+        "offset": [
+          -0.115,
+          0.115,
+          -0.003
+        ]
+      },
+      "anchor": "Spine",
+      "states": [
+        "Wrapped",
+        "Open",
+        "Unfolded",
+        "Empty",
+        "Drawing",
+        "Folded",
+        "Map",
+        "Envelope",
+        "Letter"
+      ],
+      "clips": [
+        "SnackStow",
+        "SnackOpen",
+        "PaperBlank",
+        "PaperOpen",
+        "PaperFold",
+        "PaperSketch",
+        "PaperKeep",
+        "PaperMap"
+      ],
+      "sha256": "06503316ddb35190e342f45d5a5232af99324d0534b464f6a1ced081c6a4e7f5",
+      "bytes": 440564
+    }
+  ],
+  "target": {
+    "file": "Doraemon-Actions.glb",
+    "sha256": "81c501e2e14a52f8675fa7741a7db7b4df81626a23d3c7d13903422568dbc1aa",
+    "tracks": 47,
+    "fps": 30,
+    "mode": "clipOnly"
+  },
+  "sockets": {
+    "left": "Hand_L",
+    "right": "Hand_R",
+    "crown": "Crown",
+    "bell": "Bell",
+    "pocket": {
+      "node": "Spine",
+      "offset": [
+        0,
+        -0.004,
+        0.27
+      ]
+    },
+    "handRadiusM": 0.06945,
+    "sideConvention": "anatomical",
+    "facing": "+Z",
+    "up": "+Y",
+    "unit": "m"
+  },
+  "units": "s",
+  "markerRule": "previous < at && at <= elapsed"
+}

@@ -12,13 +12,19 @@ https://github.com/user-attachments/assets/5ecaa1c1-579d-4eec-b2f2-d123de816bc2
 
 ## Download and install
 
-Choose one installer from [Releases](https://github.com/xue160709/doraemon-desktop-pet/releases/latest) and get `SHA256SUMS.txt`. Quit the pet before upgrading. On a Mac, check **Apple menu → [About This Mac](https://support.apple.com/en-us/116943)**.
+Choose one installer from [Releases](https://github.com/xue160709/doraemon-desktop-pet/releases/latest) and get `SHA256SUMS.txt`. Quit the pet before installing manually. On a Mac, check **Apple menu → [About This Mac](https://support.apple.com/en-us/116943)**.
 
 | Device | Look for | Format |
 | --- | --- | --- |
 | Mac · Apple silicon (M series, arm64) | `macos-apple-silicon` | PKG or DMG |
 | Mac · Intel processor (x86_64) | `macos-intel` | PKG or DMG |
 | Windows x64 | `windows-x64-setup.exe` | EXE |
+
+### Check for updates
+
+On v1.0.0, quit the pet and install the new version manually once. From v1.1.0, the pet checks GitHub about 10 seconds after launch and every 24 hours while running. It downloads updates in the background. Failed checks, downloads and verification stay silent. Once the signature and version are verified, choose **Restart now** to install or **Later** to keep using the pet. The downloaded update remains available in Settings under **Restart to update**.
+
+Right-click the pet → gear → **Check for updates** to check manually, see progress and errors, or turn off automatic checks and downloads. Manual updates remain available. On macOS, run the pet from Applications.
 
 ### macOS 13 or later
 
@@ -31,7 +37,7 @@ The app is ad hoc signed, without a Developer ID signature or Apple notarization
 
 ### Windows x64
 
-Download `windows-x64-setup.exe`. Run `Get-FileHash -Algorithm SHA256 .\Doraemon-1.0.0-windows-x64-setup.exe` in PowerShell from the download folder, adjusting the version as needed. Compare the hash with the EXE entry. The installer is unsigned. Only run a verified download you trust, then follow the installer prompts.
+Download `windows-x64-setup.exe`. Run `Get-FileHash -Algorithm SHA256 .\Doraemon-1.1.0-windows-x64-setup.exe` in PowerShell from the download folder, adjusting the version as needed. Compare the hash with the EXE entry. The installer is unsigned. Only run a verified download you trust, then follow the installer prompts.
 
 ## Play and customize
 
@@ -48,6 +54,24 @@ Right-click Doraemon or use the hover button to open the panel. Select the gear 
 Play, pause, skip or stop an action. **Play all** runs all 32 in order. Select a face to pin it, then click again or choose **Auto face** to reset. The tray menu can show, hide, reposition or quit the app.
 
 Choose S, M, L or XL. XL defaults to twice L. Adjust it from 1.5× to 3× as screen space permits. Size, language and interaction preferences stay on your device. You can toggle idle actions, gaze, sound and effects independently.
+
+## Stories
+
+In **Settings → Stories**, choose **Play together**. After two taps, pat the head, ring the bell or drag and release to finish the rhythm. After four quick pokes, try taking the offered hand. Who makes peace first affects the next automatic duet. On another day, touch your pet to recall your shared cue. Two matching new replies replace it.
+
+Choose **Share a snack**. Wait for the second offer and tap the dorayaki or the hand holding it. A missed half gets wrapped up for a later visit. If you took it, only the paper comes back.
+
+Try **Mini show** to join the encore. On the day the snack is first wrapped, choose **My turn on night watch**. Tap the belly during the second offer to let your pet eat it, or touch a hand to save it. Next time, a drawing makes up for the missing snack. After the paper is folded, **Unfold the map** on another day.
+
+In **A note → Type with me**, watch for the last Enter key. Hide your pet from the tray and show it again. The propeller brings it back with a wink. Reverse the flight halfway and the note stays with your pet. This wordless note lasts until quit. The app never reads what you type.
+
+Memory lasts until quit by default. **Remember across visits** stores only the cue, snack progress and dates on this device. Turn it off to erase the saved copy, or choose **Clear memory** to forget the current session too. A thumbs-up acknowledges a break reminder. Snoozing shows a clock and adds five minutes. Interaction sounds and timer sounds have separate switches.
+
+## Timers and computer activity
+
+Open the clock in the panel for a one-off, recurring or scheduled reminder, or a Pomodoro set. You can pause, snooze for five minutes, or confirm each transition. Only one timer runs at a time. An overdue timer appears once when you reopen the app.
+
+Under Settings, open **Start at login & computer activity**. Login launch and app classification are off by default. Basic sensing is on and adjusts idle stories to input activity, load and power. App classification can defer alerts during full screen. Processing stays on this device. No typed content, screenshots, window titles or app history are saved.
 
 ## Build and test
 

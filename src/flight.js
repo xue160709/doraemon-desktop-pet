@@ -1,0 +1,73 @@
+import {visibilityFlight} from '../assets/story/visibility.mjs'
+
+// The window can outlive a renderer or stop delivering animation frames while
+// hidden. Host tickets protect the OS window. The clip clock owns reversals.
+export function flightDirector({draw,commit,cue,land,leave,scores}) {
+  let clock=visibilityFlight(true), ticket=0, waiting=false, airborne=false
+  let visible=true, moving=false, confirmedTicket=-1
+  function request(message,animated) {
+    const {generation,visible:wanted}=message
+    if(generation<=ticket) return
+    ticket=generation
+    waiting=false
+    if(!animated || (!visible && !wanted)) {
+      clock=visibilityFlight(wanted)
+      moving=false
+      waiting=true
+      commit(ticket,true)
+      return
+    }
+    const first=clock.request(wanted)
+    moving=first.moving
+    // A hidden WebView can receive only the newest of two queued messages.
+    // The requested pose is already on screen. Don't strand a flight overlay.
+    if(!moving) {
+      waiting=true
+      commit(ticket,true)
+      return
+    }
+    // No requestAnimationFrame is needed to prime a hidden WebView. Sample
+    // the actor outside the frame before the native show, even after a resize.
+    draw(first,0,clock.applyRotor)
+    if(wanted) commit(ticket,false)
+  }
+  function confirmed(message) {
+    if(message.generation<ticket || message.generation===confirmedTicket) return false
+    ticket=message.generation
+    confirmedTicket=ticket
+    visible=message.visible
+    waiting=false
+    if(message.immediate) {
+      clock=visibilityFlight(visible)
+      moving=false
+      airborne=false
+    } else if(!visible) {
+      airborne=true
+      leave()
+    }
+    return true
+  }
+  function step(dt) {
+    const from=clock.current()
+    if(!from.moving || waiting) return
+    const frame=clock.advance(dt)
+    draw(frame,dt,clock.applyRotor)
+    // While braking, the incoming playhead can briefly run backwards.
+    // Never replay sounds belonging to the direction we just cancelled.
+    if(frame.time>from.time) {
+      for(const [at,name] of scores[frame.id]) if(at>from.time && at<=frame.time) cue(name)
+    }
+    if(!frame.finished || !clock.isCurrent(frame.generation)) return
+    moving=false
+    if(frame.hidden) {
+      waiting=true
+      commit(ticket,false)
+    } else {
+      const returned=airborne
+      airborne=false
+      land(returned)
+    }
+  }
+  return {request,confirmed,step,active:()=>waiting || moving,
+    current:()=>clock.current(),ticket:()=>ticket}
+}

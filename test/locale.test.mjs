@@ -16,7 +16,7 @@ test('all translated catalogs match the bundled model and UI',()=>{
       assert.equal(entries.length,[moves,faces,motionGroups,expressionGroups][i].length)
       assert.ok(entries.every(Boolean))
     })
-    for(const file of ['src/panel.js','src/main.js']){
+    for(const file of ['src/panel.js','src/update-panel.js','src/main.js','src/system-panel.js','src/clock-panel.js','src/story-panel.js']){
       for(const [,key] of readFileSync(file,'utf8').matchAll(/\b(?:t|tr)\('([^']+)'\)/g))
         assert.ok(translate(lang,key))
     }

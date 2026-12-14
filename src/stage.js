@@ -8,7 +8,7 @@ import { px } from '../assets/rig/geometry.mjs'
 
 const { sin, cos, PI } = Math
 const { degToRad, clamp, smoothstep, damp } = T.MathUtils
-const { moves } = __CATALOG__
+const { moves,scenes,props } = __CATALOG__
 const height = 1.76
 
 // Sample the baked quaternion, position, scale and morph curves unconditionally.
@@ -90,9 +90,44 @@ export async function stage(canvas) {
   const camera=new T.OrthographicCamera(-1,1,1,-1,.01,30)
   const target=new T.Vector3(0,.79,0)
   const clips=animations.map(a=>sampler(model,a))
+  const takes=new Map()
+  const shape=clip=>clip.tracks.map(t=>t.name+'/'+t.getValueSize()).sort().join('|')
+  const binding=shape(animations[0])
+  async function loadStory(row) {
+    const file=await fetch('story/'+row.file)
+    if(!file.ok) throw Error(row.id+' '+file.status)
+    return new GLTFLoader().parseAsync(await file.arrayBuffer(),'')
+  }
+  await Promise.all(scenes.map(async row=>{
+    // The tiny proxy meshes in each GLB only define morph channels. Never
+    // render them, or add a second character to the transparent window.
+    const {animations:[clip]}=await loadStory(row)
+    if(clip.name!==row.id || Math.abs(clip.duration-row.duration)>.001 || shape(clip)!==binding)
+      throw Error('剧情动作绑定不一致 '+row.id)
+    takes.set(row.id,{move:row,sample:sampler(model,clip)})
+  }))
   const stand=clips.find((_,i)=>moves[i].id==='Wave')
   const transition=transitions(model)
+  // Only the real props are attached. Their curves and the character use
+  // the exact same playhead, including the last frame while awaiting a tap.
+  const objects=await Promise.all(props.map(async row=>{
+    const {scene:object,animations}=await loadStory(row)
+    object.visible=false
+    bones[row.anchor].add(object)
+    const players=new Map()
+    for(const id of row.clips) {
+      const clip=animations.find(a=>a.name===id)
+      if(!clip || Math.abs(clip.duration-takes.get(id).move.duration)>.001) throw Error('道具时长不一致 '+id)
+      players.set(id,sampler(object,clip))
+    }
+    return {id:row.id,object,players}
+  }))
+  const snack=objects[props.findIndex(p=>p.id==='Dorayaki')]?.object
+  const rotor=objects.find(p=>p.id==='Copter')?.object.getObjectByName('Spin')
+  const ray=new T.Raycaster()
+  let offered=false
   let width=0, h=0, prevKey, blend=0, yaw=0, gazeX=0, gazeY=0, nextBlink=3.7
+  let eyeX=0,eyeY=0,standing=false
   const pixel=new Uint8Array(4)
   const gl=renderer.getContext()
   function resize() {
@@ -109,11 +144,14 @@ export async function stage(canvas) {
   resize()
   new ResizeObserver(resize).observe(canvas)
 
-  function draw(state,clock,dt,point) {
+  function draw(state,clock,dt,point,applyRotor) {
     const playing=state.mode==='playing', asleep=state.mode==='sleep', held=state.mode==='drag'
-    const key=state.serial+'/'+state.face
+    const expression=state.chapter || state.scene ? -1 : state.face>=0 ? state.face : state.storyFace
+    const key=state.serial+'/'+expression
     if(key!==prevKey) {
-      if(prevKey!==undefined) {
+      if(state.scene==='FlyIn' && state.elapsed===0) {
+        blend=yaw=0
+      } else if(prevKey!==undefined) {
         transition.save()
         blend=1
       }
@@ -121,14 +159,43 @@ export async function stage(canvas) {
     }
     const breath=sin(clock*2.05)
     const follow=state.gaze && !asleep && !held && point
-    const gx=follow ? clamp((point.x-width*.5)/(width*.75),-1,1) : 0
-    const gy=follow ? clamp((h*.42-point.y)/(h*.85),-1,1) : 0
-    gazeX=damp(gazeX,gx,7,dt)
-    gazeY=damp(gazeY,gy,7,dt)
-    const move=moves[state.index]
+    const gx=follow ? point.x : 0, gy=follow ? point.y : 0
+    // The pupils lead a smooth, slightly heavier head on direction changes.
+    eyeX=damp(eyeX,gx,15,dt)
+    eyeY=damp(eyeY,gy,15,dt)
+    gazeX=damp(gazeX,gx,8.5,dt)
+    gazeY=damp(gazeY,gy,8.5,dt)
+    const take=takes.get(state.scene)
+    for(const {id,object,players} of objects) {
+      const play=players.get(state.scene)
+      object.visible=!!play
+      if(!play) continue
+      play(state.elapsed)
+      if(id==='Computer') {
+        const d=take.move.duration
+        object.scale.setScalar(smoothstep(state.elapsed,0,.22)*(1-smoothstep(state.elapsed,d-.22,d)))
+      }
+    }
+    if(applyRotor && rotor) applyRotor(rotor)
+    offered=state.scene==='SnackOffer'
+    const move=take?.move??moves[state.index]
     bones.Spine.position.y=spineY
     if(playing) {
-      clips[state.index](state.elapsed)
+      const sample=take?.sample??clips[state.index]
+      sample(state.elapsed)
+      if(state.feedback && expression<0) {
+        // A smiling nod for an acknowledgment. On a deferral, the eyes
+        // lead a quick glance toward the clock before the first nod.
+        const t=state.elapsed, later=state.feedback==='later'
+        const glance=later?smoothstep(t,0,.27)*(1-smoothstep(t,.46,.84)):0
+        const smile=smoothstep(t,.08,.5)*(1-smoothstep(t,1.8,2.78))
+        const lid=later?1-smoothstep(Math.abs(t-.92),.035,.16):
+          smoothstep(t,.43,.72)*(1-smoothstep(t,1.08,1.47))
+        bones.Head.rotateY(degToRad(7)*glance)
+        face({blinkL:lid,blinkR:lid,arc:1,lookX:.61*glance,lookY:.68*glance,
+          iris:.32,open:.09+(later?.02:.25)*smile,smile:.82,width:-.29,blush:smile*(later?.14:.48)})
+        face.refresh(neckLift(bones.Head.quaternion))
+      }
     } else {
       stand(0)
       bones.Spine.rotation.x=degToRad((asleep ? 4 : 0)+breath*.7)
@@ -149,11 +216,11 @@ export async function stage(canvas) {
       const lid=1-smoothstep(Math.abs(clock-nextBlink),.012,.109)
       face(asleep ? expressions[10][1] : held ? expressions[4][1] : {
         blinkL:lid,blinkR:lid,arc:.55,open:.105+.025*breath,
-        lookX:.78*gazeX,lookY:.8*gazeY+.04,iris:.1
+        lookX:.78*eyeX,lookY:.8*eyeY+.04,iris:.1
       })
     }
-    if(state.face>=0 && !asleep && !held) {
-      face(expressions[state.face][1])
+    if(expression>=0 && !asleep && !held) {
+      face(expressions[expression][1])
       face.refresh(neckLift(bones.Head.quaternion))
     }
     if(blend>0) {
@@ -168,8 +235,10 @@ export async function stage(canvas) {
     scene.environmentRotation.y=gold.envMapRotation.y=yaw
     const contact=floor(null)
     place(contact)
-    shadow.children[0].material.opacity=held ? 0 : .18*Math.exp(-7*Math.min(...contact.map(p=>p.y)))
+    const lift=Math.min(contact[0].y,contact[1].y)
+    shadow.children[0].material.opacity=held || lift>.65 ? 0 : .18*Math.exp(-7*lift)
     trackLights(bones)
+    standing=state.mode==='idle' && blend===0
     renderer.render(scene,camera)
   }
 
@@ -184,7 +253,22 @@ export async function stage(canvas) {
     local.set(x*px,y*px,z*px).applyMatrix4(bones[bone].matrixWorld).project(camera)
     return {x:(local.x+1)*width*.5,y:(1-local.y)*h*.5}
   }
+  function hit(x,y) {
+    if(standing) {
+      // An inscribed disc is always solid and the far corners are always
+      // clear. Only the silhouette needs a synchronous framebuffer read.
+      const center=project('Head',0,18)
+      const distance=Math.hypot(x-center.x,y-center.y)*height/h
+      if(distance<.32) return true
+      if(y<h*.56 && distance>.5) return false
+    }
+    return opaque(x,y)
+  }
   function zone(x,y) {
+    if(offered && snack?.visible) {
+      ray.setFromCamera({x:2*x/width-1,y:1-2*y/h},camera)
+      if(ray.intersectObject(snack,true).length) return 'snack'
+    }
     const near=(p,r)=>Math.hypot(x-p.x,y-p.y)<r*h/height
     if(near(project('Bell',0,-27.5,24),.079)) return 'bell'
     if(near(project('Head',0,129,268),.073)) return 'nose'
@@ -195,5 +279,9 @@ export async function stage(canvas) {
     if(near(project('Head',0,18),.409)) return 'head'
     return 'belly'
   }
-  return { draw,opaque,zone,resize }
+  function handSide(x,y) {
+    const distance=p=>Math.hypot(p.x-x,p.y-y)
+    return distance(project('Hand_L'))<distance(project('Hand_R'))?'L':'R'
+  }
+  return { draw,opaque,hit,zone,handSide,resize }
 }

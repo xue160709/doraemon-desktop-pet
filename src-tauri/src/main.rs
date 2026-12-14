@@ -4,6 +4,11 @@
 #[path = "../../test/native.rs"]
 mod native_check;
 
+mod alarm;
+mod computer;
+mod visibility;
+mod updates;
+
 use serde::{Deserialize, Serialize};
 use std::fs;
 use tauri::{
@@ -67,10 +72,13 @@ impl Area {
         )
     }
     fn panel(&self, pet: Point, w: f64, h: f64, pw: f64, ph: f64) -> Point {
+        // Transparent margins grow with the character. Stay outside the quick
+        // button (85% across) while bringing the panel closer on large sizes.
+        let inset = (w * 0.145).round();
         let x = if pet.x - self.left > self.right - pet.x - w {
-            pet.x - pw + 28.
+            pet.x - pw + inset
         } else {
-            pet.x + w - 28.
+            pet.x + w - inset
         };
         self.fit(
             Point {
@@ -163,15 +171,10 @@ fn pocket(app: AppHandle, open: bool) -> Result<()> {
     } else {
         panel.hide().map_err(err)?;
     }
-    app.emit_to("pet", "pocket-visible", open).map_err(err)
+    app.emit("pocket-visible", open).map_err(err)
 }
 fn show_pet(app: &AppHandle) -> Result<()> {
-    let pet = window(app, "pet")?;
-    if !pet.is_visible().map_err(err)? {
-        pet.show().map_err(err)?;
-        app.emit_to("pet", "pet-visible", true).map_err(err)?;
-    }
-    Ok(())
+    visibility::request(app, Some(true))
 }
 #[tauri::command]
 fn home(app: AppHandle) -> Result<()> {
@@ -229,7 +232,11 @@ fn resize_pet(app: AppHandle, width: u32, initial: bool) -> Result<u32> {
     if !initial {
         remember(&pet, next)?;
     }
-    place_panel(&app)?;
+    // Both OS setters can complete after this command. Re-reading the pet
+    // here could attach the panel to the previous size or the old position.
+    let panel = window(&app, "panel")?;
+    let (pw, ph) = size(&panel)?;
+    move_to(&panel, a.panel(next, w, h, pw, ph))?;
     Ok(limit)
 }
 
@@ -250,6 +257,10 @@ fn cursor(win: &WebviewWindow) -> Result<Point> {
 fn pointer(window: WebviewWindow) -> Result<Point> {
     let p = cursor(&window)?;
     let origin = position(&window)?;
+    #[cfg(feature = "native-check")]
+    if let Some(path) = native_check::pointer_path() {
+        return Ok(path);
+    }
     Ok(Point {
         x: p.x - origin.x,
         y: p.y - origin.y,
@@ -289,10 +300,6 @@ fn drag_pet(window: WebviewWindow, grab: Point, finish: bool) -> Result<()> {
     }
     Ok(())
 }
-#[tauri::command]
-fn ready(app: AppHandle) -> Result<()> {
-    show_pet(&app)
-}
 // Keep the destination fixed in Cargo.toml. The webview cannot supply a URL or command.
 #[tauri::command]
 async fn open_repository(window: WebviewWindow) -> Result<()> {
@@ -310,17 +317,15 @@ fn quit(app: AppHandle) {
 fn tray_action(app: &AppHandle, id: &str) -> Result<()> {
     match id {
         "pocket" => pocket(app.clone(), true),
+        "cancel_timer" => app
+            .emit_to(
+                "pet",
+                "pet-command",
+                serde_json::json!({"type":"timer","value":{"op":"cancel"}}),
+            )
+            .map_err(err),
         "home" => home(app.clone()),
-        "toggle" => {
-            let pet = window(app, "pet")?;
-            if pet.is_visible().map_err(err)? {
-                pocket(app.clone(), false)?;
-                pet.hide().map_err(err)?;
-                app.emit_to("pet", "pet-visible", false).map_err(err)
-            } else {
-                show_pet(app)
-            }
-        }
+        "toggle" => visibility::request(app, None),
         "random" | "sleep" => {
             show_pet(app)?;
             app.emit_to("pet", "pet-command", serde_json::json!({"type":id}))
@@ -334,13 +339,13 @@ fn tray_action(app: &AppHandle, id: &str) -> Result<()> {
     }
 }
 
-struct TrayItems([MenuItem<tauri::Wry>; 6]);
+struct TrayItems([MenuItem<tauri::Wry>; 7]);
 
 #[tauri::command]
 fn localize_menu(
     app: AppHandle,
     items: tauri::State<'_, TrayItems>,
-    labels: [String; 6],
+    labels: [String; 7],
     title: String,
 ) -> Result<()> {
     for (item, label) in items.0.iter().zip(labels) {
@@ -357,9 +362,23 @@ fn localize_menu(
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Pending::default())
+        .manage(computer::Sampler::default())
         .invoke_handler(tauri::generate_handler![
+            alarm::set_alarm,
+            alarm::play_sound,
+            alarm::stop_sound,
+            computer::computer_state,
+            computer::login_item,
             localize_menu,
             open_repository,
+            updates::set_auto_update,
+            updates::ready_update,
+            updates::check_update,
+            updates::download_update,
+            updates::install_update,
+            updates::open_releases,
             pointer,
             hit_test,
             drag_pet,
@@ -367,12 +386,14 @@ fn main() {
             resize_pet,
             launch_size,
             home,
-            ready,
+            visibility::ready,
+            visibility::visibility_frame,
             quit
         ])
         .setup(|app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            visibility::install(app.handle().clone());
             #[cfg(feature = "native-check")]
             native_check::install(app);
             let item =
@@ -384,11 +405,13 @@ fn main() {
                 item("toggle", "隐藏 / 显示桌宠")?,
                 item("home", "回到右下角")?,
                 item("quit", "退出哆啦 A 梦")?,
+                MenuItem::with_id(app, "cancel_timer", "结束计时", false, None::<&str>)?,
             ];
             let menu = Menu::with_items(
                 app,
                 &[
                     &items[0],
+                    &items[6],
                     &items[1],
                     &items[2],
                     &PredefinedMenuItem::separator(app)?,
@@ -404,8 +427,7 @@ fn main() {
             #[cfg(not(target_os = "macos"))]
             let icon = include_bytes!("../icons/icon.png").as_slice();
             TrayIconBuilder::with_id("pet")
-                .icon(Image::from_bytes(icon)?)
-                .icon_as_template(true)
+                .icon_templated(Image::from_bytes(icon)?)
                 .tooltip("哆啦 A 梦")
                 .menu(&menu)
                 .on_menu_event(|app, event| {
@@ -414,6 +436,7 @@ fn main() {
                     }
                 })
                 .build(app)?;
+            alarm::install(app.handle().clone());
             Ok(())
         })
         .on_window_event(|win, event| {
@@ -474,7 +497,7 @@ mod tests {
         let p = screen.fit(Point { x: 0., y: 920. }, 256., 288.);
         assert_eq!((p.x, p.y), (-256., 582.));
         let menu = screen.panel(p, 256., 288., 412., 492.);
-        assert!(menu.x + 412. <= p.x + 28. && menu.y + 492. <= screen.bottom);
+        assert!(menu.x + 412. <= p.x + 37. && menu.y + 492. <= screen.bottom);
         let menu = screen.panel(Point { x: -1440., y: 10. }, 256., 288., 412., 492.);
         assert!(menu.x > -1440. + 200. && menu.y == 26.);
     }

@@ -1,8 +1,10 @@
 import { build, context } from 'esbuild'
-import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, readdir, writeFile, copyFile, unlink } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 
+const {version}=JSON.parse(await readFile('package.json','utf8'))
 const dir = resolve('assets')
 const serve = process.argv.includes('--serve')
 const alias = { 'three/addons':resolve('node_modules/three/examples/jsm'), three:resolve('node_modules/three/build/three.module.js') }
@@ -31,17 +33,61 @@ for(const [name,entries] of [['motions',catalog.moves],['faces',catalog.faces]])
     await copyFile(resolve(dir,file),resolve('dist',file))
   }))
 }
+// Story-only takes bind the same body without changing the public 4 × 8 grid.
+const pack=JSON.parse(await readFile(resolve(dir,'story/manifest.json'),'utf8'))
+const hash=data=>createHash('sha256').update(data).digest('hex')
+assert.equal(pack.version,1)
+assert.equal(pack.target.sha256,hash(glb),'剧情资源不是为当前骨骼制作的')
+const ids=new Set(catalog.moves.map(m=>m.id))
+const propIds=new Set(pack.props.map(p=>p.id))
+assert.equal(propIds.size,pack.props.length)
+for(const scene of pack.clips) {
+  assert.ok(!ids.has(scene.id) && scene.file==='clips/'+scene.id+'.glb' && /^[a-z][a-z0-9]*$/i.test(scene.id))
+  ids.add(scene.id)
+  const bytes=await readFile(resolve(dir,'story',scene.file))
+  assert.equal(hash(bytes),scene.sha256,scene.id)
+  const source=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  assert.equal(source.animations[0].name,scene.id)
+  assert.equal(source.animations[0].channels.length,pack.target.tracks)
+  for(const id of scene.props??[]) assert.ok(propIds.has(id),scene.id+' 缺少 '+id)
+  if(scene.window) assert.ok(scene.window[0]>=0 && scene.window[0]<scene.window[1] && scene.window[1]<=scene.duration)
+  for(const [i,m] of scene.markers.entries())
+    assert.ok(m.at>=0 && m.at<=scene.duration && (!i || m.at>=scene.markers[i-1].at),scene.id)
+}
+for(const prop of pack.props) {
+  assert.ok(prop.file==='props/'+prop.id+'.glb' && /^[a-z][a-z0-9]*$/i.test(prop.id))
+  assert.ok(doc.nodes.some(n=>n.name===prop.anchor),prop.anchor)
+  const bytes=await readFile(resolve(dir,'story',prop.file))
+  assert.equal(hash(bytes),prop.sha256,prop.id)
+  const source=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  assert.deepEqual(source.animations.map(a=>a.name),[...prop.states,...prop.clips])
+  assert.deepEqual(prop.clips,pack.clips.filter(t=>t.props?.includes(prop.id)).map(t=>t.id))
+}
+catalog.props=pack.props
+catalog.scenes=pack.clips
+await cp('assets/story','dist/story',{recursive:true})
 await writeFile('dist/pet.glb',glb)
 await writeFile('dist/catalog.json',JSON.stringify(catalog))
 for(const f of ['index.html','panel.html','portrait.png']) await copyFile('src/'+f,'dist/'+f)
+await cp('assets/sounds','dist/sounds',{recursive:true})
 const options = {
   entryPoints:['src/main.js','src/panel.js','src/style.css'], outdir:'dist', alias,
   bundle:true, format:'esm', splitting:true, target:'safari16', minify:!serve,
-  define:{__CATALOG__:JSON.stringify(catalog)}, logLevel:'info'
+  define:{__APP_VERSION__:JSON.stringify(version),__CATALOG__:JSON.stringify(catalog)}, logLevel:'info'
 }
 if(serve) {
   const ctx = await context(options)
   await ctx.watch()
   await ctx.serve({host:'127.0.0.1',port:14723,servedir:'dist'})
-} else await build(options)
-console.log(`已接入 ${catalog.moves.length} 段动作、${catalog.faces.length} 种表情。`)
+} else {
+  // Tauri embeds the entire output directory. Keep only the current hashed
+  // esbuild chunks after a successful build, leaving other files untouched.
+  const {metafile}=await build({...options,metafile:true})
+  const outputs=new Set(Object.keys(metafile.outputs).map(path=>resolve(path)))
+  for(const file of await readdir('dist',{withFileTypes:true})) {
+    if(!file.isFile() || !/^chunk-[A-Z0-9]{8}\.js$/.test(file.name)) continue
+    const path=resolve('dist',file.name)
+    if(!outputs.has(path)) await unlink(path)
+  }
+}
+console.log(`已接入 ${catalog.moves.length} 段动作、${catalog.faces.length} 种表情、${catalog.scenes.length} 段剧情动作、${catalog.props.length} 件道具。`)

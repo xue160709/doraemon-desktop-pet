@@ -3,10 +3,54 @@
 use super::*;
 use std::{thread, time::Duration};
 use tauri::Listener;
+include!("flight.rs");
+
+// Replay a fixed sweep across the face and transparent edges. Never move the
+// user's cursor or bypass the native read, IPC, hit test or rendering cost.
+pub fn pointer_path() -> Option<Point> {
+    static START: std::sync::OnceLock<Option<std::time::Instant>> = std::sync::OnceLock::new();
+    let start = START
+        .get_or_init(|| std::env::var_os("DORA_TEST_FRAMES").map(|_| std::time::Instant::now()));
+    let t = start.as_ref()?.elapsed().as_secs_f64();
+    Some(Point {
+        x: 128. + 475. * (t * 4.).sin(),
+        y: 116. + 49. * (t * 2.7).sin(),
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn title_matches(handle: &AppHandle, marked: bool) -> bool {
+    handle
+        .tray_by_id("pet")
+        .unwrap()
+        .with_inner_tray_icon(move |tray| {
+            extern "C" {
+                fn pet_tray_matches(pointer: *const std::ffi::c_void, marked: i32) -> i32;
+            }
+            let item = tray.ns_status_item().unwrap();
+            // Inspect the actual AppKit button on the GUI thread, not the cached title.
+            unsafe {
+                pet_tray_matches(&*item as *const _ as *const std::ffi::c_void, marked as i32) != 0
+            }
+        })
+        .unwrap()
+}
 
 pub fn install(app: &tauri::App) {
     assert!(app.config().identifier.ends_with(".check"));
     let handle = app.handle().clone();
+    let check_deadline = std::env::var_os("DORA_TEST_REAL_TIMER").is_some();
+    let measure = std::env::var_os("DORA_TEST_FRAMES").is_some();
+    let flight = std::env::var_os("DORA_TEST_FLIGHT").is_some();
+    let expected = if measure {
+        0
+    } else if flight {
+        13
+    } else if check_deadline {
+        21
+    } else {
+        19
+    };
     let count = std::sync::atomic::AtomicUsize::new(0);
     app.listen_any("check-outcome", move |event| {
         let s = event.payload();
@@ -18,8 +62,8 @@ pub fn install(app: &tauri::App) {
             std::process::exit(1);
         }
         if s.contains("PASS") {
-            if count.load(std::sync::atomic::Ordering::Relaxed) != 8 {
-                eprintln!("Expected eight independent WebView acknowledgements");
+            if count.load(std::sync::atomic::Ordering::Relaxed) != expected {
+                eprintln!("Expected {expected} independent WebView acknowledgements");
                 std::process::exit(1);
             }
             handle.exit(0);
@@ -38,7 +82,20 @@ pub fn install(app: &tauri::App) {
           window.addEventListener('error',e=>report('FAIL '+e.message))
           window.addEventListener('unhandledrejection',e=>report('FAIL '+e.reason))
         "#;
-        for _ in 0..300 {
+        for attempt in 0..300 {
+            if attempt == 60 || attempt == 200 {
+                for (w, file) in [(&pet, "main.js"), (&panel, "panel.js")] {
+                    w.eval(format!(r#"
+                      (()=>{{
+                        const log=payload=>window.__TAURI_INTERNALS__.invoke('plugin:event|emit_to',{{
+                          target:{{kind:'AnyLabel',label:'pet'}},event:'check-outcome',payload
+                        }})
+                        log('{file} '+document.readyState+' '+document.title+' '+(document.querySelector('canvas')?.clientWidth??'-'))
+                        import('./{file}').catch(e=>log('FAIL '+e.message+' '+e.stack))
+                      }})()
+                    "#)).unwrap();
+                }
+            }
             if pet.is_visible().unwrap_or(false) {
                 break;
             }
@@ -52,6 +109,16 @@ pub fn install(app: &tauri::App) {
         wait();
         for w in [&pet, &panel] {
             w.eval(setup).unwrap();
+        }
+        if measure {
+            pet.eval(include_str!("measure-frames.js")).unwrap();
+            thread::sleep(Duration::from_secs(55));
+            eprintln!("Native frame probe timed out");
+            std::process::exit(1);
+        }
+        if flight {
+            check_flight(&handle, &pet);
+            return;
         }
         pet.eval(
             r#"
@@ -130,11 +197,28 @@ pub fn install(app: &tauri::App) {
             std::process::exit(1);
         }
         let max = area(&pet, false).unwrap().width_limit();
-        for width in [256u32, 320, 640] {
+        let check_panel = || {
+            let (w, h) = size(&pet).unwrap();
+            let (pw, ph) = size(&panel).unwrap();
+            let expected = area(&pet, false)
+                .unwrap()
+                .panel(position(&pet).unwrap(), w, h, pw, ph);
+            let actual = position(&panel).unwrap();
+            let error = (actual.x - expected.x)
+                .abs()
+                .max((actual.y - expected.y).abs());
+            eprintln!("Panel at width {w}: delta {error} pt");
+            if error > 1.0 {
+                std::process::exit(1);
+            }
+        };
+        check_panel();
+        for width in [256u32, 320, 640, 192, 640] {
             panel
                 .eval(format!("$('[data-width=\"{width}\"]').click()"))
                 .unwrap();
             wait();
+            check_panel();
             let expect = width.min(max) as f64;
             let actual = size(&pet).unwrap();
             eprintln!("Native size {width}: {actual:?}");
@@ -146,6 +230,7 @@ pub fn install(app: &tauri::App) {
             panel.eval("const zoom=$('#zoom');zoom.value=zoom.max;zoom.dispatchEvent(new Event('change'))").unwrap();
             wait();
             let (w, h) = size(&pet).unwrap();
+            check_panel();
             let a = area(&pet, false).unwrap();
             let p = position(&pet).unwrap();
             eprintln!("Native zoom maximum: {w} x {h}");
@@ -163,12 +248,167 @@ pub fn install(app: &tauri::App) {
             wait();
         }
         panel
-            .eval("$('[data-width=\"256\"]').click(); $('#close').click()")
+            .eval(
+                r#"
+          $('#system-link').click()
+          if ($('[data-setting="sensing"]').getAttribute('aria-checked')==='false')
+            $('[data-setting="sensing"]').click()
+        "#,
+            )
             .unwrap();
         wait();
+        panel
+            .eval(
+                r#"
+          requireCheck($('#idle').innerText!=='—' && Number($('#screens').innerText)>0 &&
+            !!$('#login').dataset.status,'computer readings and login query')
+          $('[data-setting="sensing"]').click()
+        "#,
+            )
+            .unwrap();
+        wait();
+        panel
+            .eval(
+                r#"
+          requireCheck($('#idle').innerText==='—' && $('#screens').innerText==='—' &&
+            $('[data-setting="applications"]').disabled,'disable clears computer readings')
+          $('[data-setting="sensing"]').click()
+        "#,
+            )
+            .unwrap();
+        wait();
+        pet.eval(r#"
+          window.__TAURI_INTERNALS__.invoke('computer_state',{applications:true}).then(s=>{
+            requireCheck(s.idleSeconds!=null && s.cpu!=null && s.displays>0 &&
+              ['pet','coding','reading','slides','calls','music','video','browser','design','chat','files','other'].includes(s.application),
+              'native sample contains only an application category')
+          })
+        "#).unwrap();
+        panel
+            .eval(
+                r#"
+          $('#options').click()
+          if ($('[data-setting="sound"]').getAttribute('aria-checked')==='true')
+            $('[data-setting="sound"]').click()
+          $('[data-width="192"]').click()
+          $('#options').click()
+          $('#clock').click()
+          if (!$('#counting').hidden) $('#cancel-time').click()
+        "#,
+            )
+            .unwrap();
+        wait();
+        panel
+            .eval("$('#pomodoro').click(); $('#begin').click()")
+            .unwrap();
+        wait();
+        panel.eval(r#"
+          requireCheck(!$('#counting').hidden && $('#dial').dataset.stage==='focus','focus timer started')
+          $('#secondary-time').click()
+        "#).unwrap();
+        wait();
+        pet.eval(
+            r#"
+          const box=$('#alarm').getBoundingClientRect()
+          requireCheck(!$('#alarm').hidden && box.width>0 && box.left>=0 && box.right<=innerWidth &&
+            box.bottom<=innerHeight,'alert fits small native window')
+          $('#snooze-time').click()
+          requireCheck(!$('#ack').hidden && $('#ack').dataset.kind==='later' &&
+            $('#ack .later').offsetWidth>0 && $('#alarm').hidden,'snooze shows the five-minute clock')
+        "#,
+        )
+        .unwrap();
+        wait();
+        panel.eval(r#"
+          requireCheck(/^0[45]:/.test($('#dial strong').innerText),'snooze reaches the other window')
+          $('#options').click()
+          $('#options').click()
+        "#).unwrap();
+        wait();
+        tray_action(&handle, "cancel_timer").unwrap();
+        wait();
+        pet.eval("if(JSON.parse(localStorage.getItem('dora-timer-v1')).timer) report('FAIL tray cancel')").unwrap();
+        pet.eval(r#"window.__TAURI_INTERNALS__.invoke('set_alarm',{end:Date.now()+180,sound:'reminder'})"#)
+            .unwrap();
+        wait();
+        let marked = handle.state::<TrayItems>().0[0]
+            .text()
+            .unwrap()
+            .starts_with("⏰ ");
+        #[cfg(target_os = "macos")]
+        let marked = marked && title_matches(&handle, true);
+        pet.eval(format!("requireCheck({marked},'native deadline marked the tray');window.__TAURI_INTERNALS__.invoke('set_alarm',{{end:null}})")).unwrap();
+        wait();
+        let cleared = !handle.state::<TrayItems>().0[0]
+            .text()
+            .unwrap()
+            .starts_with("⏰ ");
+        #[cfg(target_os = "macos")]
+        let cleared = cleared && title_matches(&handle, false);
+        pet.eval(format!(
+            "requireCheck({cleared},'cancel removed tray menu marker')"
+        ))
+        .unwrap();
+        pet.eval(r#"
+          const callNative=(...args)=>window.__TAURI_INTERNALS__.invoke(...args)
+          callNative('stop_sound',{action:false})
+            .then(()=>callNative('play_sound',{name:'tip',action:true}))
+            .then(ok=>{requireCheck(ok,'native footfall PCM queued');return callNative('stop_sound',{action:true})})
+        "#).unwrap();
+        panel
+            .eval(
+                r#"
+          $('[data-width="256"]').click()
+          $('#story-link').click()
+          $('#join-duet').click()
+        "#,
+            )
+            .unwrap();
+        wait();
+        pet.eval("requireCheck($('#pet').dataset.action==='TapWait','independent story clip plays from settings')").unwrap();
         if panel.is_visible().unwrap() {
             eprintln!("Panel did not close");
             std::process::exit(1);
+        }
+        if check_deadline {
+            // Measure the DOM change in the pet's WebView, without Playwright
+            // polling, screenshot overhead, or a change to the production clock.
+            pet.eval(
+                r#"
+              const alarmNode=$('#alarm')
+              const timerObserver=new MutationObserver(()=>{
+                if(alarmNode.hidden) return
+                timerObserver.disconnect()
+                const timer=JSON.parse(localStorage.getItem('dora-timer-v1')).timer
+                const latency=Date.now()-timer.end
+                requireCheck(timer.status==='due' && latency>=0 && latency<2000,
+                  'one-minute native alert latency (ms) '+latency)
+                $('#confirm-time').click()
+                requireCheck(!$('#ack').hidden && $('#ack').dataset.kind==='praise' &&
+                  $('#ack .thumb').getBoundingClientRect().width>0 && $('#alarm').hidden,
+                  'one-minute acknowledgment shows a thumb')
+              })
+              timerObserver.observe(alarmNode,{attributes:true,attributeFilter:['hidden']})
+              $('#quick').click()
+            "#,
+            )
+            .unwrap();
+            wait();
+            panel
+                .eval(
+                    r#"
+              $('#clock').click()
+              $('#reminders').click()
+              $('#plan').elements.type.value='once'
+              $('#plan').elements.type.dispatchEvent(new Event('input',{bubbles:true}))
+              $('#plan').elements.minutes.value=1
+              $('#begin').click()
+            "#,
+                )
+                .unwrap();
+            wait();
+            panel.eval("$('#close').click()").unwrap();
+            thread::sleep(Duration::from_secs(63));
         }
         pet.eval("report('PASS WebGL, pocket, controls, window size, hide')")
             .unwrap();

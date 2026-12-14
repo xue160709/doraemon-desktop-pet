@@ -16,3 +16,5 @@ src-tauri/gen/
 *.mobileprovision
 *.keystore
 *.jks
+/brand-film
+/test

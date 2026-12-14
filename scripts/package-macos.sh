@@ -50,6 +50,15 @@ for arch in $architectures; do
   [[ $(lipo -archs "$thin/$binary") == "$arch" ]]
   codesign --verify --deep --strict "$thin"
 
+  # Updater archives contain only the signed .app, never the DMG alias or
+  # AppleDouble metadata. Sign the final file on the release runner.
+  COPYFILE_DISABLE=1 tar --format ustar --no-xattrs --no-acls --no-fflags \
+    -czf "$folder/$base.app.tar.gz" -C "$root" "$name"
+  mkdir "$folder/unpacked"
+  tar -xzf "$folder/$base.app.tar.gz" -C "$folder/unpacked"
+  cmp "$thin/$binary" "$folder/unpacked/$name/$binary"
+  codesign --verify --deep --strict "$folder/unpacked/$name"
+
   # Restrict the destination to /Applications, even if a copy was launched
   # from Downloads. No installer scripts, credentials or additional payloads.
   pkgbuild --analyze --root "$root" "$folder/components.plist"
@@ -89,8 +98,8 @@ PLIST
   codesign --verify --deep --strict "$work/mount/$name"
   hdiutil detach -quiet "$work/mount"
   mounted=false
-  for ext in pkg dmg; do
+  for ext in pkg dmg app.tar.gz; do
     cp "$folder/$base.$ext" "$output/$base.$ext"
   done
-  echo "Verified $chip ($arch) PKG and DMG"
+  echo "Verified $chip ($arch) PKG, DMG and updater archive"
 done

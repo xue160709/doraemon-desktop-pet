@@ -40,9 +40,11 @@ jobs:
           set -euo pipefail
           npm ci
           npm test
-          rustup default stable
+          rustc --version
+          cargo test --locked --manifest-path src-tauri/Cargo.toml --release
           mkdir output
-          node -e "const v=require('./package.json').version; if(v!==require('./src-tauri/tauri.conf.json').version || !/^\d+\.\d+\.\d+$/.test(v)) process.exit(1); console.log('VERSION='+v)" >> "$GITHUB_ENV"
+          version=$(node scripts/release.mjs version)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Build Windows x64 installer and test installation
         if: runner.os == 'Windows'
         shell: pwsh
@@ -85,40 +87,69 @@ jobs:
           path: output/*
           if-no-files-found: error
           retention-days: 2
-  publish:
-    if: inputs.publish && github.ref == 'refs/heads/main'
+  prepare:
+    if: "!inputs.publish || github.ref == 'refs/heads/main'"
     needs: build
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
       - uses: actions/download-artifact@v8.0.2
         with:
           merge-multiple: true
           path: output
+      - name: Rehearse the complete signing pipeline with a disposable key
+        if: "!inputs.publish"
+        run: node scripts/rehearse-release.mjs output
+      - name: Sign and verify the three update packages
+        if: inputs.publish && github.ref == 'refs/heads/main'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.DORA_UPDATER_SIGNING_KEY }}
+        run: node scripts/release.mjs prepare output
+      - name: Check assets, metadata and checksums
+        run: |
+          set -euo pipefail
+          version=$(node scripts/release.mjs version)
+          node scripts/release-notes.mjs "$version" "$GITHUB_REPOSITORY" > output/release.md
+          (cd output && sha256sum --check SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v7.0.2
+        if: inputs.publish
+        with:
+          name: signed-release
+          path: output/*
+          if-no-files-found: error
+          retention-days: 2
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
       - uses: actions/checkout@v7.0.1
         with:
-          path: source
           persist-credentials: false
-          sparse-checkout: |
-            scripts/release-notes.mjs
-            package.json
-          sparse-checkout-cone-mode: false
-      - name: Publish all five installers with checksums
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: signed-release
+          path: output
+      - name: Publish installers, signed updates and latest.json together
         working-directory: output
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          version=$(node -p "require('../source/package.json').version")
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          packages=("Doraemon-$version-windows-x64-setup.exe")
-          for chip in apple-silicon intel; do
-            packages+=("Doraemon-$version-macos-$chip.pkg" "Doraemon-$version-macos-$chip.dmg")
-          done
-          sha256sum "${packages[@]}" > SHA256SUMS.txt
-          node ../source/scripts/release-notes.mjs "$version" "$GH_REPO" > release.md
-          gh release create "v$version" "${packages[@]}" SHA256SUMS.txt \
+          version=$(node ../scripts/release.mjs version)
+          mapfile -t files < <(node ../scripts/release.mjs files)
+          test "${#files[@]}" = 12
+          sha256sum --check SHA256SUMS.txt
+          gh release create "v$version" "${files[@]}" \
             --target "$GITHUB_SHA" --title "哆啦 A 梦 · Doraemon v$version" \
             --notes-file release.md

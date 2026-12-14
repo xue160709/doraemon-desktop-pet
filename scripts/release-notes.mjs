@@ -1,5 +1,7 @@
+import {readFileSync} from 'node:fs'
+const info=JSON.parse(readFileSync(new URL('./release-info.json',import.meta.url),'utf8'))
 const [version, repo] = process.argv.slice(2)
-if (!/^\d+\.\d+\.\d+$/.test(version) || !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+if (info.version!==version || !/^\d+\.\d+\.\d+$/.test(version) || !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
   throw new Error('Usage: node scripts/release-notes.mjs VERSION OWNER/REPO')
 }
 const base = 'https://github.com/' + repo
@@ -13,6 +15,20 @@ const mac = chip => ['pkg', 'dmg'].map(ext =>
 console.log(`**完全免费 · 100% free · 完全無料 · 완전 무료**
 
 [简体中文](${docs}.md) · [English](${docs}.en.md) · [日本語](${docs}.ja.md) · [한국어](${docs}.ko.md)
+
+## 更新内容 · What’s new
+
+${info.notes.zh}
+
+${info.notes.en}
+
+${info.notes.ja}
+
+${info.notes.ko}
+
+**从 v1.0.0 升级** 请退出桌宠，下载下表中的安装包覆盖安装一次。自 v1.1.0 起，可以在设置页顶部检查更新。应用会验证更新包签名。\`.app.tar.gz\`、\`.sig\` 和 [latest.json](${files}latest.json) 供应用自动读取。
+
+**Upgrading from v1.0.0?** Quit the pet and install one package below. From v1.1.0, use **Settings → Check for updates**. The app verifies the signed updater package before installing it.
 
 ## 下载 · Downloads
 

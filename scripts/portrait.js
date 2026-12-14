@@ -3,7 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {studioLight,finish,trackLights} from '../assets/rig/light.js'
 import {faceDriver,expressions} from '../assets/rig/face-rig.js'
 
-window.portrait=async()=>{
+window.portrait=async(icon=false)=>{
   const {scene:model}=await new GLTFLoader().loadAsync('/pet.glb')
   const scene=new T.Scene()
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
@@ -33,9 +33,9 @@ window.portrait=async()=>{
     finish(n)
   })
   const center=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3())
-  // Frame the bust from the crown to just below the bell.
-  const r=size.x*.605
-  center.y=bounds.max.y-r*.84
+  // Zoom only the app icon, keeping the crown and bell inside the frame.
+  const r=size.x*(icon ? .54 : .605)
+  center.y=bounds.max.y-r*(icon ? .95 : .84)
   const camera=new T.OrthographicCamera(-r,r,r,-r,.01,10)
   camera.position.copy(center)
   camera.position.z+=4

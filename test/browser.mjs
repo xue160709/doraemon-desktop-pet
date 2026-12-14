@@ -16,6 +16,8 @@ try {
         for(const cb of pending.splice(0)) cb(stamp)
       }
     }
+    // The generated asset catalog uses Chinese labels, independent of OS locale.
+    localStorage.setItem('dora-language','zh')
     localStorage.setItem('dora-welcome','1')
   })
   await open()
