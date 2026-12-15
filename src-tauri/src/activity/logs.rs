@@ -56,11 +56,34 @@ fn session<'a>(src: Source, path: &'a Path) -> Option<&'a str> {
     .then_some(id)
 }
 
+// The first record can be far outside the incremental tail of a resumed
+// session. Parse only its bounded metadata line, once per tracked file.
+fn codex_child(path: &Path) -> bool {
+    use std::io::{BufRead, BufReader};
+    let Ok(file) = File::open(path) else {
+        return false;
+    };
+    let mut head = Vec::new();
+    if BufReader::new(file.take(256 * 1024))
+        .read_until(b'\n', &mut head)
+        .is_err()
+    {
+        return false;
+    }
+    serde_json::from_slice::<serde_json::Value>(&head).is_ok_and(|v| {
+        v["type"] == "session_meta"
+            && v["payload"]["source"]
+                .get("subagent")
+                .is_some_and(|s| !s.is_null())
+    })
+}
+
 pub(super) struct Follow {
     _watcher: RecommendedWatcher,
     root: PathBuf,
     changed: Arc<Mutex<HashSet<PathBuf>>>,
     cursors: HashMap<PathBuf, (u64, u64)>,
+    pub(super) children: HashSet<String>,
     sizes: HashMap<PathBuf, u64>,
     since: u64,
 }
@@ -97,6 +120,7 @@ impl Follow {
             root,
             changed,
             cursors: HashMap::new(),
+            children: HashSet::new(),
             sizes: HashMap::new(),
             since,
         })
@@ -128,9 +152,13 @@ impl Follow {
             // Never follow a relocated file, symlink, device, or named pipe.
             if path.canonicalize().as_deref().ok() != Some(&path) || !path.is_file() {
                 self.cursors.remove(&path);
+                self.children.remove(&super::hash(id));
                 continue;
             }
             let offset = self.cursors.get(&path).map(|p| p.0).unwrap_or(0);
+            if source == Codex && offset == 0 && codex_child(&path) {
+                self.children.insert(super::hash(id));
+            }
             let read = tail(&path, offset, |line| {
                 let Ok(v) = serde_json::from_slice::<serde_json::Value>(line) else {
                     return;
@@ -154,6 +182,15 @@ impl Follow {
         }
         while self.cursors.len() > 256 {
             if let Some((key, _)) = self.cursors.iter().min_by_key(|(_, v)| v.1) {
+                if source == Codex {
+                    if let Some(id) = key
+                        .strip_prefix(&self.root)
+                        .ok()
+                        .and_then(|p| session(Codex, p))
+                    {
+                        self.children.remove(&super::hash(id));
+                    }
+                }
                 self.cursors.remove(&key.clone());
             }
         }
@@ -267,6 +304,23 @@ fn tail(path: &Path, offset: u64, mut on_line: impl FnMut(&[u8])) -> io::Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn codex_child_only_from_header() {
+        let f = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(
+            f.path(),
+            br#"{"type":"session_meta","payload":{"source":{"subagent":{"thread_spawn":{}}}}}"#,
+        )
+        .unwrap();
+        assert!(codex_child(f.path()));
+        std::fs::write(
+            f.path(),
+            br#"{"type":"session_meta","payload":{"source":"vscode"}}
+{"type":"response_item","payload":{"source":{"subagent":{}}}}"#,
+        )
+        .unwrap();
+        assert!(!codex_child(f.path()));
+    }
     #[test]
     fn codex_open_rollout_without_watch_event() {
         use std::io::Write;

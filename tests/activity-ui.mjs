@@ -19,6 +19,7 @@ try {
         if(command==='pointer')return {x:-1,y:-1}
         if(command==='plugin:event|emit_to'){calls.push({event:args.event,payload:args.payload});return}
         calls.push({command,args})
+        if(command==='music_levels')return args.player?[3000,1200,700]:null
         if(command==='read_activity'){
           const result=structuredClone(sample);sample.events=[]
           return result
@@ -76,6 +77,8 @@ try {
     await click('#sources-tab')
     await on('#grant-access')
     await checkWidth('#activity-sources')
+    await click('#music-mouth button')
+    assert.ok(await page.evaluate(()=>calls.some(c=>c.payload?.type==='set' && c.payload.value.musicMouth)))
     if(lang==='zh')await page.screenshot({path:'/tmp/dora-activity-sources.png'})
     await click('#sample-ask')
     await click('#sample-approve')
@@ -158,23 +161,38 @@ try {
   await emit([],{player:'NetEase',badges:{wechat:2}})
   await on('#pet[data-action=Sing]')
   await on('#now-playing[aria-label*="网易云音乐"]')
-  await page.waitForTimeout(2350)
+  assert.equal(await page.evaluate(()=>calls.some(c=>c.command==='music_levels')),false)
+  await cmd('set',{musicMouth:true})
+  await page.waitForFunction(()=>calls.filter(c=>c.command==='music_levels' && c.args.player==='NetEase').length>=3)
+  await page.waitForTimeout(2100)
   await on('#wechat-unread[aria-label="微信 · 未读 2"]')
   await page.screenshot({path:'/tmp/dora-wechat-music.png'})
-  await emit([],{player:'NetEase',badges:{wechat:0}})
-  await on('#wechat-unread',false)
-  await cmd('source','wechat')
-  await page.screenshot({path:'/tmp/dora-activity-sing.png'})
   await emit([['finished','background']],{player:'NetEase'})
   await on('#activity-notice[data-kind=finished]')
   await on('#pet[data-action=Sing]')
+  await on('#wechat-unread[aria-label="微信 · 未读 2"]')
+  await on('#now-playing')
+  await page.screenshot({path:'/tmp/dora-wechat-codex.png'})
+  // At large desktop sizes keep the controls centred around the character.
+  await page.setViewportSize({width:832,height:936})
+  const [badge,music,notice]=await Promise.all(['#wechat-unread','#now-playing','#activity-notice'].map(s=>page.locator(s).boundingBox()))
+  assert.ok(badge.x>160 && music.x+music.width<672 && badge.y>180)
+  assert.ok(notice.width<=280 && Math.abs(notice.x+notice.width/2-416)<1)
+  await page.screenshot({path:'/tmp/dora-activity-large.png'})
+  await page.setViewportSize({width:192,height:216})
   // Cross the old eight-second cutoff while the completion bubble is up.
   await page.waitForTimeout(6400)
   assert.equal(await page.getAttribute('#pet','data-action'),'Sing')
   await on('#activity-notice',false)
+  await on('#wechat-unread')
+  await emit([],{player:'NetEase',badges:{wechat:0}})
+  await on('#wechat-unread',false)
+  await cmd('source','wechat')
+  await page.screenshot({path:'/tmp/dora-activity-sing.png'})
   await emit([],{player:null})
   await on('#now-playing',false)
   await on('#pet[data-mode=idle]')
+  await page.waitForFunction(()=>calls.filter(c=>c.command==='music_levels').at(-1)?.args.player==='')
   await emit([],{player:'NetEase'})
   await on('#pet[data-action=Sing]')
   await on('#now-playing')
@@ -207,6 +225,7 @@ try {
   await cmd('source','music');await cmd('source','codex')
   await on('#now-playing',false)
   assert.equal(await page.evaluate(()=>localStorage.getItem('dora-sources-v1')),'[]')
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('dora-settings-v1')).musicMouth),false)
   assert.deepEqual(errors,[])
   console.log('App activity views OK · 4 locales · 192px · inputs, alerts, focus, music, revocation')
 } finally {await browser.close()}

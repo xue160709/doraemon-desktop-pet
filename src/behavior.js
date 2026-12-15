@@ -4,7 +4,7 @@ import {snackTakes} from './snack.js'
 import { director } from './stories.js'
 
 export const defaults = {
-  size:256, xlWidth:640, autonomous:true, gaze:true, sound:true, alarmSound:true, aiSound:true, effects:true, sensing:true, applications:false, rememberStories:false
+  size:256, xlWidth:640, autonomous:true, gaze:true, sound:true, alarmSound:true, aiSound:true, musicMouth:false, effects:true, sensing:true, applications:false, rememberStories:false
 }
 export const widths = [192,256,320,640]
 export const selectedWidth = state=>state.size===640 ? state.xlWidth : state.size

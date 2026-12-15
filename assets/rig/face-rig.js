@@ -160,7 +160,10 @@ export function solveFace(boneFor,surfaces){
       for(let j=0;j<keys.length;j++) cached[j]=weights[keys[j]]??0
     }
   }
-  function apply(values=neutral,nextPressure=pressure){
+  const lipBones=controls.filter(c=>['UpperLip','Jaw','Corner_L','Corner_R','TongueRoot'].includes(c.bone.name))
+  const lipKeys=new Set(['Smile','Speech','Frown','Protest','Ooh','Gasp','Nod','Petite','Flat','Murmur','Purse','Beam','Cry','Wry_L','Wry_R'])
+  const lipSurfaces=surfaces.map(([dst,channels])=>[dst,channels.filter(([k])=>lipKeys.has(k))])
+  function apply(values=neutral,nextPressure=pressure,mouthOnly=false){
     let dirty=!ready || nextPressure!==pressure
     if(values!==lastFrozen){
       for(let i=0;i<PARAM_KEYS.length;i++){
@@ -170,6 +173,11 @@ export function solveFace(boneFor,surfaces){
       lastFrozen=Object.isFrozen(values)?values:undefined
     }
     if(dirty){pressure=nextPressure; solve(); ready=true}
+    if(mouthOnly){
+      for(const c of lipBones)c.bone.position.copy(c.cached)
+      for(const [dst,channels] of lipSurfaces)for(const [k,i] of channels)dst[i]=weights[k]
+      return
+    }
     // A clip samples the same bones each frame. Always reapply a pinned
     // expression, even when its parameters and collar pressure are unchanged.
     for(let i=0;i<controls.length;i++) controls[i].bone.position.copy(controls[i].cached)
@@ -183,6 +191,22 @@ export function solveFace(boneFor,surfaces){
       for(let j=0;j<indices.length;j++) influences[indices[j]]=cached[j]
     }
   }
+  // Smooth the actual displayed pose, including handoffs to and from the
+  // authored clip. Keep this history separate from the expression cache.
+  const positions=lipBones.map(c=>c.rest.clone())
+  const shapes=lipSurfaces.map(([,keys])=>new Float32Array(keys.length))
+  apply.smoothMouth=alpha=>{
+    lipBones.forEach(({bone},i)=>bone.position.copy(positions[i].lerp(bone.position,alpha)))
+    lipSurfaces.forEach(([dst,keys],i)=>{
+      const prev=shapes[i]
+      for(let j=0;j<keys.length;j++){
+        const index=keys[j][1]
+        prev[j]+=(dst[index]-prev[j])*alpha
+        dst[index]=prev[j]
+      }
+    })
+  }
+  apply.mouth=(values,pressure)=>apply(values,pressure,true)
   apply.refresh=value=>apply(f,value)
   return apply
 }

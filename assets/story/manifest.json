@@ -1775,6 +1775,194 @@
       "posterAt": 5.866666666666666,
       "bytes": 246952,
       "sha256": "a2b0ccca4fc8bb75813ebe95f741824df345c693c4f0b8750c39f79dedab0433"
+    },
+    {
+      "story": [
+        "进出"
+      ],
+      "view": [
+        0,
+        0,
+        5
+      ],
+      "props": [
+        "AnywhereDoor"
+      ],
+      "id": "DoorOut",
+      "label": "任意门出去",
+      "entry": "idle",
+      "exit": "hidden",
+      "portal": {
+        "cross": [
+          4.033333333333333,
+          6.166666666666667
+        ],
+        "hidden": [
+          6.166666666666667,
+          6.8
+        ],
+        "view": [
+          0.747,
+          0.795,
+          0.42,
+          2.88
+        ]
+      },
+      "markers": [
+        {
+          "at": 0.06666666666666667,
+          "event": "door.appear"
+        },
+        {
+          "at": 0.7333333333333333,
+          "event": "goodbye"
+        },
+        {
+          "at": 1.5,
+          "event": "knob.touch",
+          "node": "Hand_R"
+        },
+        {
+          "at": 1.6,
+          "event": "door.open"
+        },
+        {
+          "at": 1.8333333333333333,
+          "event": "knob.release",
+          "node": "Hand_R"
+        },
+        {
+          "at": 2.533333333333333,
+          "event": "door.opened"
+        },
+        {
+          "at": 2.6666666666666665,
+          "event": "walk.begin"
+        },
+        {
+          "at": 4.833333333333333,
+          "event": "door.cross"
+        },
+        {
+          "at": 5.433333333333334,
+          "event": "door.close"
+        },
+        {
+          "at": 6.166666666666667,
+          "event": "door.shut"
+        },
+        {
+          "at": 6.166666666666667,
+          "event": "actor.hidden"
+        },
+        {
+          "at": 6.333333333333333,
+          "event": "door.dismiss"
+        },
+        {
+          "at": 6.8,
+          "event": "window.hide"
+        }
+      ],
+      "duration": 6.8,
+      "file": "clips/DoorOut.glb",
+      "posterAt": 2.433333333333333,
+      "bytes": 174704,
+      "sha256": "b224f17eff36c3d33da14ea8b2bc8c1f524cb63b47f26beafe823cde04f23715",
+      "loop": false
+    },
+    {
+      "story": [
+        "进出"
+      ],
+      "view": [
+        0,
+        0,
+        5
+      ],
+      "props": [
+        "AnywhereDoor"
+      ],
+      "id": "DoorIn",
+      "label": "任意门进来",
+      "entry": "hidden",
+      "exit": "idle",
+      "portal": {
+        "cross": [
+          0.6333333333333333,
+          3.066666666666667
+        ],
+        "hidden": [
+          0,
+          0.6333333333333333
+        ],
+        "view": [
+          0.747,
+          0.795,
+          0.42,
+          2.88
+        ]
+      },
+      "markers": [
+        {
+          "at": 0.06666666666666667,
+          "event": "door.appear"
+        },
+        {
+          "at": 0.6333333333333333,
+          "event": "door.open"
+        },
+        {
+          "at": 0.9666666666666667,
+          "event": "actor.enter"
+        },
+        {
+          "at": 1.4,
+          "event": "door.opened"
+        },
+        {
+          "at": 1.5333333333333334,
+          "event": "peek"
+        },
+        {
+          "at": 1.7333333333333334,
+          "event": "door.cross"
+        },
+        {
+          "at": 2.1333333333333333,
+          "event": "hello"
+        },
+        {
+          "at": 2.2,
+          "event": "walk.begin"
+        },
+        {
+          "at": 4.166666666666667,
+          "event": "door.close"
+        },
+        {
+          "at": 4.833333333333333,
+          "event": "door.shut"
+        },
+        {
+          "at": 5.233333333333333,
+          "event": "wave"
+        },
+        {
+          "at": 5.333333333333333,
+          "event": "door.dismiss"
+        },
+        {
+          "at": 5.8,
+          "event": "window.shown"
+        }
+      ],
+      "duration": 5.8,
+      "file": "clips/DoorIn.glb",
+      "posterAt": 2.1333333333333333,
+      "bytes": 169304,
+      "sha256": "98db8d5ba3faf7bfee75a26b6fd5f27493902a1200ba7710d7a31105d5c82121",
+      "loop": false
     }
   ],
   "props": [
@@ -1994,6 +2182,47 @@
       "capsuleRadiusM": 0.057,
       "sha256": "ef5ddfa465d75205540d22c1dc2f3bc8402f67c29549fddcbe1526c43a841c29",
       "bytes": 771212
+    },
+    {
+      "id": "AnywhereDoor",
+      "label": "任意门",
+      "file": "props/AnywhereDoor.glb",
+      "anchor": "Root",
+      "root": "DoorAnchor",
+      "parts": [
+        "Swing",
+        "FrontKnob",
+        "DoorFrame",
+        "SkyPortal"
+      ],
+      "states": [
+        "Closed",
+        "OpenSky"
+      ],
+      "clips": [
+        "DoorOut",
+        "DoorIn"
+      ],
+      "aperture": {
+        "planeZ": -0.05,
+        "halfWidth": 0.575,
+        "height": 1.532,
+        "center": [
+          1.0552403239031936,
+          0,
+          0.13229459100312027
+        ],
+        "rotation": [
+          0,
+          -0.27563735581699916,
+          0,
+          0.9612616959383189
+        ],
+        "plane": "SkyPortal",
+        "backdrop": "CloudMeadow"
+      },
+      "sha256": "2f3ec375df9e80a1fe1e62d52f9008407e8f8f28bf0ae09b2c129e18fd2f56de",
+      "bytes": 1486756
     }
   ],
   "target": {

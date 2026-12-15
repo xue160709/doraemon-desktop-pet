@@ -53,6 +53,8 @@ struct Signal {
     kind: Kind,
     request: String,
     at: u64,
+    #[serde(skip_deserializing)]
+    background: bool,
     // Optional excerpts come only from the live log parser. Files from
     // hooks cannot provide a preview, even if a file was edited by hand.
     #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
@@ -82,6 +84,7 @@ impl Signal {
             kind,
             request: hash(request),
             at,
+            background: false,
             excerpt: None,
             thread: (source == Codex && thread_id(id)).then(|| id.to_owned()),
         }
@@ -160,6 +163,16 @@ impl Monitor {
                 hooks::collect(home, src, since, now, refresh, &mut sample.events);
             }
             sample.status.insert(src, status);
+        }
+        // Apply the same classification to hook and rollout copies.
+        for (src, watch) in self.logs.values() {
+            if *src == Codex {
+                for event in &mut sample.events {
+                    if event.source == Codex && watch.children.contains(&event.session) {
+                        event.background = true;
+                    }
+                }
+            }
         }
         sample.events.sort_by_key(|e| e.at);
         for event in &sample.events {

@@ -24,7 +24,7 @@ Right-click Doraemon or use the hover button to open the panel. Select the gear 
 
 Try **Actions → Dance**, then switch to **Faces** and choose **Wink**. For a closer look, open the gear, choose **XL** and release the slider to apply the size. Doraemon remembers your last XL setting. The screenshots show the browser preview. On the desktop, clicks pass through the transparent area.
 
-Choose **Actions → Sing** for an eight-second microphone performance or **Faces → Singing** for three expressions. With music alerts and autonomous actions enabled, the pet sings continuously during playback and resumes after important alerts. The animation adds no backing track and needs no microphone access.
+Choose **Actions → Sing** for an eight-second microphone performance or **Faces → Singing** for three expressions. With music alerts and autonomous actions enabled, the pet sings continuously during playback and resumes after important alerts. The animation adds no backing track and needs no microphone access. Optional **Sync mouth to music** appears when music alerts are on. It analyzes player audio locally while singing, without saving audio or using the microphone. It defaults to off and falls back to the original animation.
 
 [Actions](previews/动作总览.png) · [Expressions](previews/表情总览.png) · [Transparent window](previews/透明窗口.png)
 
@@ -54,7 +54,7 @@ Choose **Share a snack**. Wait for the second offer and tap the dorayaki or the 
 
 Try **Mini show** to join the encore. On the day the snack is first wrapped, choose **My turn on night watch**. Tap the belly during the second offer to let your pet eat it, or touch a hand to save it. Next time, a drawing makes up for the missing snack. After the paper is folded, **Unfold the map** on another day.
 
-In **A note → Type with me**, watch for the last Enter key. Hide your pet from the tray and show it again. The propeller brings it back with a wink. Reverse the flight halfway and the note stays with your pet. This wordless note lasts until quit. The app never reads what you type.
+In **A note → Type with me**, watch for the last Enter key. Hide your pet from the tray and show it again. Each departure and return independently picks the propeller or the Anywhere Door with equal probability. Your pet winks on return. Reverse the trip halfway and the note stays with your pet. This wordless note lasts until quit. The app never reads what you type.
 
 Memory lasts until quit by default. **Remember across visits** stores only the cue, snack progress and dates on this device. Turn it off to erase the saved copy, or choose **Clear memory** to forget the current session too.
 

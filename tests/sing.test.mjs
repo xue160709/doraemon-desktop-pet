@@ -74,3 +74,35 @@ test('singing plays once with its own face, pauses and releases the mic on exit'
   c.finishSong()
   assert.equal(c.state.mode,'playing')
 })
+
+test('the actual hand and microphone stay raised through breaths and three loop seams',async()=>{
+  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js')
+  const {lazySampler}=await import('../src/sampler.js')
+  const {micBridge}=await import('../src/singing.js')
+  const {Vector3}=await import('three')
+  const load=file=>new GLTFLoader().parseAsync(Uint8Array.from(readFileSync('dist/'+file)).buffer,'')
+  const [{scene:model},{animations:[take]},mic]=await Promise.all([
+    load('pet.glb'),load('story/'+sing.file),load('story/'+catalog.props.find(p=>p.id==='Microphone').file)
+  ])
+  const hand=model.getObjectByName('Hand_R')
+  hand.add(mic.scene)
+  const root=mic.scene.getObjectByName('StageMicRoot')
+  const sample=lazySampler(model,take),prop=lazySampler(mic.scene,mic.animations.find(a=>a.name==='Sing'))
+  function pose(t,bridge){
+    sample(t,bridge);prop(t,bridge)
+    return root.getWorldPosition(new Vector3())
+  }
+  const down=pose(0,null)
+  let prev,rotation,min=Infinity,jump=0,angle=0
+  for(let i=0;i<=1440;i++){
+    const t=(i%480)/60
+    const p=pose(t,micBridge(t))
+    min=Math.min(min,p.y-down.y)
+    if(prev)jump=Math.max(jump,prev.distanceTo(p))
+    if(rotation)angle=Math.max(angle,rotation.angleTo(root.quaternion))
+    rotation=root.quaternion.clone()
+    prev=p
+  }
+  console.log({min,jump,angle})
+  assert.ok(min>.12 && jump<.04 && angle<.15)
+})

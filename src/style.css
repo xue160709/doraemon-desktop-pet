@@ -61,8 +61,14 @@ canvas:active,#pet[data-mode="drag"] canvas { cursor:grabbing }
 #effects span.sleep:nth-child(3) { animation-delay:2.7s }
 #effects span.spark:nth-child(3),#effects span.heart:nth-child(3) { left:11%; top:41% }
 #effects.paused span { animation-play-state:paused }
+/* Keep both badges near the head as the pet grows. Use layout offsets
+   so the native click-through check sees the same bounds as the buttons. */
+#wechat-unread, #now-playing {
+  --badge-inset:max(6%, calc(30% - 62px));
+  top:clamp(16%, calc(25% - 22px), 22%);
+}
 #wechat-unread {
-  position:absolute; top:16%; left:6%; z-index:2; height:clamp(24px,11cqw,38px);
+  position:absolute; left:var(--badge-inset); z-index:2; height:clamp(24px,11cqw,38px);
   padding:0 7px; gap:4px; border:1px solid #a2e4c1; border-radius:999px;
   background:#fffffff5; color:#07914b; box-shadow:0 2px 6px #003c7226;
   font-size:clamp(12px,5.4cqw,17px); font-variant-numeric:tabular-nums
@@ -70,7 +76,7 @@ canvas:active,#pet[data-mode="drag"] canvas { cursor:grabbing }
 #wechat-unread svg {width:1.35em;height:1.35em;color:#09b861}
 #wechat-unread:hover {background:#e9fff3}
 #now-playing {
-  position:absolute; top:16%; right:6%; width:clamp(42px,20cqw,68px); aspect-ratio:1.8;
+  position:absolute; right:var(--badge-inset); width:clamp(42px,20cqw,68px); aspect-ratio:1.8;
   display:flex; align-items:center; justify-content:center; gap:4%; pointer-events:none;
   background:#fffffff5; border:1px solid #addbfb; border-radius:999px; color:#007bd1;
   box-shadow:0 2px 6px #003c7226;
@@ -261,7 +267,7 @@ button[aria-checked="true"]:after { transform:translateX(15px) }
 #system-page .guide { margin:5px 0 0 }
 
 :is(#alarm,#update-notice,#activity-notice) {
-  position:absolute; left:4%; width:92%; bottom:3%; padding:6px; background:#fffffffa;
+  position:absolute; left:0; right:0; margin-inline:auto; width:min(92%, 276px); bottom:3%; padding:6px; background:#fffffffa;
   border:1px solid #bbdff5; border-radius:14px; box-shadow:0 3px 12px #0a3f6940;
   text-align:center; font-size:clamp(11px,5.2cqw,14px);
 }

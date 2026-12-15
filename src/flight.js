@@ -2,7 +2,7 @@ import {visibilityFlight} from '../assets/story/visibility.mjs'
 
 // The window can outlive a renderer or stop delivering animation frames while
 // hidden. Host tickets protect the OS window. The clip clock owns reversals.
-export function flightDirector({draw,commit,cue,land,leave,scores}) {
+export function flightDirector({draw,commit,cue,land,leave,scores,doors,random=()=>Math.random()}) {
   let clock=visibilityFlight(true), ticket=0, waiting=false, airborne=false
   let visible=true, moving=false, confirmedTicket=-1
   function request(message,animated) {
@@ -16,6 +16,10 @@ export function flightDirector({draw,commit,cue,land,leave,scores}) {
       waiting=true
       commit(ticket,true)
       return
+    }
+    if(!moving && wanted!==clock.current().wantVisible) {
+      const door=random()<.5 ? null : doors[wanted?'DoorIn':'DoorOut']
+      clock=visibilityFlight(!wanted,door)
     }
     const first=clock.request(wanted)
     moving=first.moving
@@ -54,7 +58,7 @@ export function flightDirector({draw,commit,cue,land,leave,scores}) {
     draw(frame,dt,clock.applyRotor)
     // While braking, the incoming playhead can briefly run backwards.
     // Never replay sounds belonging to the direction we just cancelled.
-    if(frame.time>from.time) {
+    if(frame.time>from.time && !frame.reversing) {
       for(const [at,name] of scores[frame.id]) if(at>from.time && at<=frame.time) cue(name)
     }
     if(!frame.finished || !clock.isCurrent(frame.generation)) return

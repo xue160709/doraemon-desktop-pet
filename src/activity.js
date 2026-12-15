@@ -47,10 +47,13 @@ export function activityBook() {
     closed.set(key,{source,at})
     if(closed.size>512) closed.delete(closed.keys().next().value)
   }
-  function event({source,session,request,kind,at,excerpt}) {
+  function event({source,session,request,kind,at,excerpt,background}) {
     if(!agents.includes(source) || !active.includes(source) || !session || !Number.isFinite(at)) return
     const key=source+'/'+session,requestKey=key+'/'+request
     let row=sessions.get(key)
+    const child=source==='codex' && background===true
+    if(child && !row && ['work','start','finished','cancelled'].includes(kind)) return
+    if(child && row) row.background=true
     const ask=kind==='asyncQuestion' || waits.has(kind)
     const snippet=previews && (kind==='asyncQuestion'||kind==='question') && typeof excerpt==='string'
       ?Array.from(excerpt).slice(0,72).join(''):undefined
@@ -69,7 +72,7 @@ export function activityBook() {
         if(!oldest) return
         sessions.delete(oldest.key)
       }
-      row={source,session,key,kind:'working',at,pending:new Map(),until:0}
+      row={source,session,key,background:child,kind:'working',at,pending:new Map(),until:0}
       sessions.set(key,row)
     }
     const pending=row.pending
@@ -150,7 +153,7 @@ export function activityBook() {
       if(s.pending.size) {
         // Automatic permission checks often close in the same batch.
         for(const p of s.pending.values()) if(p.kind!=='approval' || now-p.at>=2500) items.push(p)
-      } else items.push(s)
+      } else if(!s.background || s.kind==='failed') items.push(s)
     }
     if(song) items.push(song)
     return items.sort((a,b)=>priority[a.kind]-priority[b.kind] || a.at-b.at)

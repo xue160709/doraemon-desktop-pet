@@ -39,7 +39,7 @@ export function storyPanel(root) {
         <button id="join-typing" class="primary"></button>
       </div>
       <div class="letter"><span>${t('小纸条')}</span><b></b></div>
-      <p class="guide">${t('从托盘隐藏桌宠，竹蜻蜓会带它飞走。再次显示，它落地后会向你眨眼。')}</p>
+      <p class="guide">${t('从托盘隐藏或显示桌宠时，竹蜻蜓和任意门各有一半机会出现。回来后，它会向你眨眼。')}</p>
     </section>
     <div class="setting">
       <div><strong>${t('记住这些小事')}</strong><p></p></div>

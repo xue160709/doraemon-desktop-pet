@@ -27,7 +27,23 @@ static NSRunningApplication *running(int source) {
 
 int pet_activate(int source) {
     @autoreleasepool {
-        return [running(source) activateWithOptions:NSApplicationActivateAllWindows];
+        NSRunningApplication *client=running(source);
+        if (!client) return 0;
+        if (source==5) {
+            // Activating a menu-bar-only WeChat process can succeed with no
+            // visible window. Reopen the running app as a Dock click would.
+            NSURL *url=client.bundleURL;
+            if (!url.isFileURL) return 0;
+            __block BOOL opened=NO;
+            void (^reopen)(void)=^{
+                if (client.hidden) [client unhide];
+                opened=[NSWorkspace.sharedWorkspace openURL:url];
+            };
+            if (NSThread.isMainThread) reopen();
+            else dispatch_sync(dispatch_get_main_queue(),reopen);
+            return opened;
+        }
+        return [client activateWithOptions:NSApplicationActivateAllWindows];
     }
 }
 
@@ -172,7 +188,7 @@ static int musicSource(NSString *bundle) {
 
 // HAL process output is available since 14.2. No taps, microphone, audio
 // buffers or Apple Events. Opening a player by itself is not a play event.
-static int activePlayer(int (*classify)(NSString *)) {
+static int activePlayer(int wanted, AudioObjectID *object) {
     @autoreleasepool {
         if (@available(macOS 14.2,*)) {
             AudioObjectPropertyAddress a={kAudioHardwarePropertyProcessObjectList,kAudioObjectPropertyScopeGlobal,kAudioObjectPropertyElementMain};
@@ -191,8 +207,11 @@ static int activePlayer(int (*classify)(NSString *)) {
                 len=sizeof(bundle);
                 a.mSelector=kAudioProcessPropertyBundleID;
                 if (AudioObjectGetPropertyData(list[i],&a,0,NULL,&len,&bundle)!=noErr) continue;
-                int app=classify(CFBridgingRelease(bundle));
-                if (app) return app;
+                int app=musicSource(CFBridgingRelease(bundle));
+                if (app && (!wanted || wanted==app)) {
+                    if (object) *object=list[i];
+                    return app;
+                }
             }
             return 0;
         }
@@ -201,5 +220,11 @@ static int activePlayer(int (*classify)(NSString *)) {
 }
 
 int pet_music(void) {
-    return activePlayer(musicSource);
+    return activePlayer(0,NULL);
+}
+
+AudioObjectID pet_player_object(int player) {
+    AudioObjectID object=0;
+    if(player>0) activePlayer(player,&object);
+    return object;
 }

@@ -1,3 +1,6 @@
+import {doorMask} from '../assets/story/door-mask.mjs'
+import {micBridge} from './singing.js'
+import {lazySampler} from './sampler.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { studioLight, finish, trackLights, floorLight } from '../assets/rig/light.js'
@@ -11,22 +14,6 @@ const { degToRad, clamp, smoothstep, damp } = T.MathUtils
 const { moves, scenes, props } = __CATALOG__
 const facePresets = [...expressions.map(([,params])=>params), ...scenes.find(s=>s.id==='Sing').expressions.map(e=>e.face)]
 const HEIGHT = 1.76, SIDE_YAW = { Run: 48, Kick: 36, March: 25, Bow: -21 }
-
-// Lazy-compiled sampler avoids building interpolants for unplayed clips.
-function lazySampler(model, clip) {
-  let tracks
-  return time => {
-    tracks ??= clip.tracks.map(track => {
-      const { nodeName, propertyName } = T.PropertyBinding.parseTrackName(track.name)
-      return { dst: model.getObjectByName(nodeName)[propertyName], curve: track.createInterpolant(), isMorph: propertyName === 'morphTargetInfluences' }
-    })
-    for (let i = 0; i < tracks.length; i++) {
-      const { dst, curve, isMorph } = tracks[i], val = curve.evaluate(time)
-      if (isMorph) for (let j = 0; j < val.length; j++) dst[j] = val[j]
-      else dst.fromArray(val)
-    }
-  }
-}
 
 function poseSnapshot(model) {
   const bones = [], surfaces = []
@@ -109,6 +96,10 @@ export async function stage(canvas) {
     }))
     return { id: row.id, object, players }
   })
+  const door = props.findIndex(p => p.id === 'AnywhereDoor')
+  const mask = doorMask(model, {clips: scenes}, {
+    row: props[door], scene: objects[door].object, parent: bones.Root
+  })
   const snack = objects[props.findIndex(p => p.id === 'Dorayaki')]?.object
   const rotor = objects.find(p => p.id === 'Copter')?.object.getObjectByName('Spin')
   const ray = new T.Raycaster(), rayPt = { x: 0, y: 0 }, pixel = new Uint8Array(4), gl = renderer.getContext()
@@ -130,12 +121,13 @@ export async function stage(canvas) {
   resize()
   new ResizeObserver(resize).observe(canvas)
 
-  function draw(state, clock, dt, point, applyRotor) {
+  function draw(state, clock, dt, point, applyRotor, mouth) {
     const playing = state.mode === 'playing', asleep = state.mode === 'sleep', held = state.mode === 'drag'
     const expression = state.chapter || state.scene ? -1 : state.face >= 0 ? state.face : state.storyFace
     const key = state.serial + '/' + expression
-    if (key !== prevKey) {
-      if (state.scene === 'FlyIn' && state.elapsed === 0) blend = yaw = 0
+    const entering = key !== prevKey
+    if (entering) {
+      if ((state.scene === 'FlyIn' || state.scene === 'DoorIn') && state.elapsed === 0) blend = yaw = 0
       else if (prevKey !== undefined) { transition.save(); blend = 1 }
       prevKey = key
     }
@@ -145,11 +137,12 @@ export async function stage(canvas) {
     gazeX = damp(gazeX, gx, 8.5, dt); gazeY = damp(gazeY, gy, 8.5, dt)
 
     const take = state.scene ? takes.get(state.scene) : null
+    const bridge = state.scene==='Sing' && !state.manual ? micBridge(state.elapsed) : null
     for (const { id, object, players } of objects) {
       const play = state.scene ? players.get(state.scene) : null
       object.visible = !!play
       if (!play) continue
-      play(state.elapsed)
+      play(state.elapsed,bridge)
       if (id === 'Microphone' && !state.manual) {
         object.scale.setScalar(1)
       } else if (id === 'Computer' || id === 'Microphone') {
@@ -163,7 +156,11 @@ export async function stage(canvas) {
     bones.Spine.position.y = spineY
 
     if (playing) {
-      (take?.sample ?? clips[state.index])(state.elapsed)
+      (take?.sample ?? clips[state.index])(state.elapsed,bridge)
+      if (mouth && state.scene==='Sing') face.mouth(mouth,neckLift(bones.Head.quaternion))
+      if (state.scene==='Sing') {
+        face.smoothMouth(entering || (state.manual && !mouth) ? 1 : state.paused ? 0 : 1-Math.exp(-Math.min(dt,.04)/.045))
+      }
       if (state.feedback && expression < 0) {
         const t = state.elapsed, later = state.feedback === 'later'
         const glance = later ? smoothstep(t, 0, .27) * (1 - smoothstep(t, .46, .84)) : 0
@@ -201,14 +198,24 @@ export async function stage(canvas) {
     if (blend > 0) { blend = Math.max(0, blend - dt / .21); transition.mix(smoothstep(blend, 0, 1)) }
     const aim = playing ? SIDE_YAW[move.id] ?? (move.view[0] + move.view[1]) * .14 : 0
     yaw = damp(yaw, degToRad(aim), 7, dt)
+    // Pull back while the door is on stage, returning to the idle framing.
+    const portal = move?.portal
+    const edge = move?.id === 'DoorIn' ? move.duration - state.elapsed : state.elapsed
+    const wide = portal ? smoothstep(edge, 0, .55) : 0
+    const [x,y,z,span] = portal?.view ?? [0,.79,0,HEIGHT]
+    target.set(x * wide, .79 + (y - .79) * wide, z * wide)
+    const zoom = T.MathUtils.lerp(1, Math.min(HEIGHT / 2.1, 2 * camera.right / span), wide)
+    if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix() }
     camera.position.setFromSphericalCoords(6, PI / 2 - degToRad(4.5), yaw).add(target)
     camera.lookAt(target); camera.updateMatrixWorld()
     scene.environmentRotation.y = gold.envMapRotation.y = yaw
     const contact = floor(null)
     place(contact)
-    shadow.updateMatrixWorld(true)
     const lift = Math.min(contact[0].y, contact[1].y)
     shadow.children[0].material.opacity = held || lift > .65 ? 0 : .18 * Math.exp(-7 * lift)
+    mask.set(state.scene, state.elapsed)
+    mask.placeShadow(shadow)
+    shadow.updateMatrixWorld(true)
     trackLights(bones, camera)
     standing = state.mode === 'idle' && blend === 0
     renderer.render(scene, camera)

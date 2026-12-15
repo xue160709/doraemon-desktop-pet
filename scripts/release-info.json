@@ -1,9 +1,9 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "notes": {
-    "zh": "新增小剧场、休息提醒、番茄钟和开机自启。语言在设置首行，手动播放时才显示「停止」，展开「播放控制」可暂停、切换或连播。优化了鼠标响应、灯光和脚下阴影。桌宠会在后台检查并下载更新，验证后再询问是否重启。",
-    "en": "Try interactive stories, break reminders, a Pomodoro timer and launch at login. Language is first in Settings. Stop appears when you start an action. Expand Playback to pause, skip or play all. This version improves pointer response, lighting and shadows. Updates download in the background and ask for a restart after verification.",
-    "ja": "小劇場、休憩リマインダー、ポモドーロ、ログイン時の起動を追加しました。言語は設定の先頭にあります。手動再生時だけ「停止」が表示され、「再生操作」から一時停止、スキップ、連続再生ができます。マウスの反応、光の表現、足元の影も改善しました。更新はバックグラウンドでダウンロードし、検証後に再起動するか確認します。",
-    "ko": "극장, 휴식 알림, 뽀모도로와 로그인 시 자동 시작을 추가했어요. 설정 첫 줄에서 언어를 바꿀 수 있어요. 직접 동작을 재생할 때만 ‘정지’가 나타나고, ‘재생 제어’를 펼치면 일시 정지, 건너뛰기, 모두 재생을 선택할 수 있어요. 마우스 반응과 조명, 발밑 그림자도 개선했어요. 업데이트는 백그라운드에서 내려받고 검증한 뒤 다시 시작할지 물어봐요."
+    "zh": "新增任意门进出动画。开启互动特效后，每次隐藏或显示桌宠，竹蜻蜓和任意门各有 50% 的机会出现。中途改变方向会沿用当前道具。",
+    "en": "With interaction effects on, each departure and return has a 50% chance of using the propeller or the new Anywhere Door. Reversing mid-animation keeps the same prop.",
+    "ja": "どこでもドアで出入りできるようになりました。エフェクトがオンのときは、隠すときも再表示するときも、タケコプターとどこでもドアが半々の確率で登場します。途中で引き返しても道具は変わりません。",
+    "ko": "어디로든 문으로 드나드는 동작을 추가했어요. 상호작용 효과를 켜면 숨기거나 다시 표시할 때마다 대나무 헬리콥터와 어디로든 문이 반반의 확률로 등장해요. 도중에 방향을 바꿔도 같은 도구를 사용해요."
   }
 }

@@ -22,7 +22,11 @@ export function activityPanel(root){
           ${hookApps.includes(source)?'<button class="hook" hidden>Hook</button>':''}
           <button role="switch" aria-label="${sourceLabel(source,t)}" aria-checked="false"></button>
         </div>`).join('')}
-      <button id="grant-access" aria-label="${t('打开辅助功能设置')}" title="${t('打开辅助功能设置')}" hidden>${t('去设置')}</button>
+      <div id="music-mouth" class="setting" hidden>
+        <div><strong>${t('跟随音乐口型')}</strong><p id="music-help">${t('唱歌时在本机分析播放器声音，不保存音频，不用麦克风。无法读取时使用原口型。')}</p></div>
+        <button data-setting="musicMouth" role="switch" aria-label="${t('跟随音乐口型')}" aria-describedby="music-help"></button>
+      </div>
+      <button id="grant-access"  aria-label="${t('打开辅助功能设置')}" title="${t('打开辅助功能设置')}" hidden>${t('去设置')}</button>
       <div id="ai-sounds" class="setting" hidden>
         <div><strong>${t('AI 提示音')}</strong><div class="ai-samples">
           <button id="sample-ask">${t('试听提问')}</button>
@@ -34,7 +38,7 @@ export function activityPanel(root){
         <div><strong>${t('显示问题摘要')}</strong><p id="preview-help">${t('仅在清单中显示新问题的前 72 个字，可能含敏感信息。')}</p></div>
         <button role="switch" aria-label="${t('显示问题摘要')}" aria-checked="false" aria-describedby="preview-help"></button>
       </div>
-      <p class="guide">${t('仅检测聊天角标或任务栏闪动，以及播放器状态。不读取聊天内容或录音。')}</p>
+      <p class="guide">${t('不读取聊天内容。音乐播放默认只检测播放器状态。')}</p>
       <p class="guide" id="hook-note">${t('可另装 Hook 补充提问、授权或结束事件。关闭监听不会卸载 Hook。')}</p>
     </div>
     <p id="activity-error" role="status" hidden></p>
@@ -157,6 +161,7 @@ export function activityPanel(root){
   function paint(state){
     if(state.activity) current=state.activity
     const {active,status,items}=current
+    $('#music-mouth').hidden=!desktop || !active.includes('music')
     $('#question-previews').hidden=!desktop || !active.some(s=>agents.includes(s))
     $('#ai-sounds').hidden=$('#question-previews').hidden
     $('#question-previews button').setAttribute('aria-checked',!!current.previews)

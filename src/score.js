@@ -80,6 +80,7 @@ const objects={
   'paper.appear':'rustle','paper.fold':'fold','paper.seal':'stamp',
   'parcel.appear':'rustle','paper.unseal':'fold','paper.unfold':'fold',
   'paper.empty':'puzzle','paper.draw':'pencil','drawing.offer':'wink','map.point':'tip',
+  'door.appear':'swish','door.open':'tip','door.shut':'stamp',
   'rotor.start':'takeoff',approach:'approach'
 }
 // The studio marks contact in seconds. A real response interrupts this take

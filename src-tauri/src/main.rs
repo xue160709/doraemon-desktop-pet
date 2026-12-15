@@ -10,6 +10,7 @@ mod activity_check;
 
 mod activity;
 mod alarm;
+mod music;
 mod computer;
 mod updates;
 mod visibility;
@@ -382,6 +383,7 @@ fn main() {
         .manage(computer::Sampler::default())
         .invoke_handler(tauri::generate_handler![
             activity::read_activity,
+            music::music_levels,
             activity::activity_access,
             activity::open_activity,
             activity::hooks::activity_hooks,

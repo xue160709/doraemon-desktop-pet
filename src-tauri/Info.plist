@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>NSAudioCaptureUsageDescription</key>
+<string>跟随音乐口型需要分析播放器的声音强度和频段。仅在本机处理，不保存音频，不使用麦克风。</string>
+</dict></plist>

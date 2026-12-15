@@ -11,6 +11,7 @@ import {lang,t} from './locale.js'
 import {preference,resolveLanguage,translate} from './i18n.js'
 import {companion,preferences,selectedWidth} from './behavior.js'
 import {desktop,native,on,pocket,publish,showActivity,publishProgress,readJSON,restartUpdate,writeJSON} from './bridge.js'
+import {musicMouth} from './music-mouth.js'
 import {stage} from './stage.js'
 
 const $=selector=>document.querySelector(selector)
@@ -65,6 +66,7 @@ const petLife=companion(__CATALOG__,readJSON(SETTINGS_KEY),Math.random,{
 })
 const takes=new Map(__CATALOG__.scenes.map(row=>[row.id,row]))
 const {state}=petLife
+const lips=musicMouth(player=>native('music_levels',{player}))
 const foley=soundtrack(name=>playSound(name,'action'),()=>stopSound('action'))
 let panelOpen=!desktop, reportProgress=false, visible=true, ready=false, press=null, lastHit=false
 let hintTimer, clickTimer, pendingReply=null, previousTap=null, frameToken
@@ -76,7 +78,8 @@ const canPlayAction=()=>state.sound && !state.world?.quiet && state.timer?.statu
 
 const travelPose={serial:'travel',mode:'playing',scene:null,elapsed:0,face:-1,storyFace:-1}
 const flight=flightDirector({
-  scores:{FlyIn:sceneScore(takes.get('FlyIn')),FlyOut:sceneScore(takes.get('FlyOut'))},
+  doors:{DoorIn:takes.get('DoorIn'),DoorOut:takes.get('DoorOut')},
+  scores:Object.fromEntries([...takes].filter(([,s])=>s.flight || s.portal).map(([id,s])=>[id,sceneScore(s)])),
   draw(frame,dt,rotor) {
     if(pet.dataset.flight!==frame.id) pet.dataset.flight=frame.id
     travelPose.scene=frame.id
@@ -119,7 +122,7 @@ function windowChanged(message) {
   if(!flight.confirmed(message)) return
   const changed=visible!==message.visible
   visible=message.visible
-  if(!visible) { cancelTap(); dismissAck(); stopSound('action') }
+  if(!visible) { lips.stop(); cancelTap(); dismissAck(); stopSound('action') }
   if(message.immediate && ready) {
     if(state.note==='away') petLife.arrive(false)
     finishFlight()
@@ -410,6 +413,11 @@ function action(msg) {
     writeJSON(ACTIVITY_KEY,next)
     const previews=!!state.activity?.previews && next.some(s=>agents.includes(s))
     if(!previews) writeJSON(PREVIEW_KEY,null)
+    if(!next.includes('music') && state.musicMouth) {
+      state.musicMouth=false
+      lips.stop()
+      savePreferences()
+    }
     activity.select(next,previews)
     return
   }
@@ -447,7 +455,12 @@ function action(msg) {
       resumeSongAt=0
     }
   }
-  petLife.command(msg)
+  // With a player running, the Sing button resumes continuous mode directly.
+  if(msg.type==='sing' && activeSong && state.autonomous && !musicMark.hidden &&
+     !waiting(state.activity?.notice??{}) && state.activity?.notice?.kind!=='failed') {
+    if(state.scene!=='Sing' || state.manual) petLife.act('Sing')
+    state.paused=false
+  } else petLife.command(msg)
   if(state.serial!==previous) interactionSound(waking && (msg.type==='sleep' || msg.type==='pause')?'wake':undefined)
   else foley.advance(state)
   stillFrames=0
@@ -473,6 +486,7 @@ function frame(now) {
   const dt=lastTick ? Math.max(0,Math.min(.15,(now-lastTick)/1000)) : 0
   lastTick=now
   if(flight.active()) {
+    lips.stop()
     flight.step(dt)
     if(!flight.current().hidden) frameToken=requestAnimationFrame(frame)
     return
@@ -497,12 +511,14 @@ function frame(now) {
        ['typing','watch','map','show'].includes(state.story))) interactionSound()
     else foley.advance(state)
   }
+  const singing=desktop && state.musicMouth && activeSong && state.scene==='Sing' && !state.paused && !musicMark.hidden
+  const mouth=lips.sample(singing?activeSong:'',now)
   const dirty=lastDraw!==state.serial
   if(!state.paused || dirty) stillFrames=0
   if(stillFrames<10 && cadence.paint(state,now,dirty)) {
     lastDraw=state.serial
     if(state.paused) stillFrames++
-    view.draw(state,seconds,Math.min(.12,(now-lastPaint)/1000),cadence.aim)
+    view.draw(state,seconds,Math.min(.12,(now-lastPaint)/1000),cadence.aim,null,mouth)
     if(state.scene) drawRhythm()
     lastPaint=now
     if(lastSerial!==state.serial) {

@@ -207,3 +207,20 @@ test('both AI cues are short, distinct and mastered at notification level',()=>{
   }
   assert.ok(!clip('aiask').equals(clip('aiapprove')))
 })
+
+test('Codex child sessions stay quiet but still surface questions, approvals and failures',()=>{
+  const a=setup()
+  const send=(kind,at,session='child',background=true)=>a.ingest({events:[{kind,session,at,background,source:'codex',request:'test'}]},at)
+  send('start',10);send('work',20);send('finished',30)
+  assert.deepEqual(a.snapshot(30).items,[])
+  send('question',40)
+  assert.equal(a.snapshot(40).notice.kind,'question')
+  send('resolved',50);send('finished',60)
+  assert.deepEqual(a.snapshot(60).items,[])
+  send('approval',70)
+  assert.equal(a.snapshot(3000).notice.kind,'approval')
+  send('failed',3100)
+  assert.equal(a.snapshot(3100).notice.kind,'failed')
+  send('finished',3200,'main',false)
+  assert.ok(a.snapshot(3200).items.some(i=>i.kind==='finished' && i.session==='main'))
+})
