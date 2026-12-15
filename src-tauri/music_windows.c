@@ -7,6 +7,18 @@
 #include <audioclient.h>
 #include "music_meter.h"
 
+// The MSVC SDK declares these IIDs as externs even with initguid.h.
+// Keep private constants matching the Windows Media Audio interfaces.
+static const IID pet_iid_IActivateAudioInterfaceCompletionHandler = {
+    0x41d949ab,0x9862,0x444a,{0x80,0xf6,0xc2,0x61,0x33,0x4d,0xa5,0xeb}
+};
+static const IID pet_iid_IAudioClient = {
+    0x1cb9ad4c,0xdbfa,0x4c32,{0xb1,0x78,0xc2,0xf5,0x68,0xa7,0x03,0xb2}
+};
+static const IID pet_iid_IAudioCaptureClient = {
+    0xc8adbd64,0xe71e,0x48a0,{0xa4,0xde,0x18,0x5c,0x39,0x5c,0xd3,0x17}
+};
+
 // Process-tree loopback only. Never substitute the default output endpoint.
 // Older SDKs lack audioclientactivationparams.h. Its process variant has
 // three 32-bit fields: activation type, PID and process-tree inclusion mode.
@@ -50,7 +62,7 @@ static ULONG STDMETHODCALLTYPE release(Handler *self){
 static HRESULT STDMETHODCALLTYPE query(Handler *self,REFIID iid,void **out){
     *out=NULL;
     if(!IsEqualIID(iid,&IID_IUnknown) && !IsEqualIID(iid,&IID_IAgileObject) &&
-       !IsEqualIID(iid,&IID_IActivateAudioInterfaceCompletionHandler)) return E_NOINTERFACE;
+       !IsEqualIID(iid,&pet_iid_IActivateAudioInterfaceCompletionHandler)) return E_NOINTERFACE;
     retain(self);*out=self;return S_OK;
 }
 static HRESULT STDMETHODCALLTYPE complete(Handler *self,IActivateAudioInterfaceAsyncOperation *op){
@@ -88,12 +100,12 @@ int pet_meter_open(int player){
     IActivateAudioInterfaceAsyncOperation *op=NULL;
     HRESULT status=E_FAIL;
     IUnknown *result=NULL;
-    if(SUCCEEDED(ActivateAudioInterfaceAsync(L"VAD\\Process_Loopback",&IID_IAudioClient,
+    if(SUCCEEDED(ActivateAudioInterfaceAsync(L"VAD\\Process_Loopback",&pet_iid_IAudioClient,
             &a->value,&a->iface,&op))){
         if(WaitForSingleObject(a->done,1500)==WAIT_OBJECT_0 &&
            SUCCEEDED(IActivateAudioInterfaceAsyncOperation_GetActivateResult(op,&status,&result)) &&
            SUCCEEDED(status) && result)
-            IUnknown_QueryInterface(result,&IID_IAudioClient,(void**)&client);
+            IUnknown_QueryInterface(result,&pet_iid_IAudioClient,(void**)&client);
         if(result)IUnknown_Release(result);
         IActivateAudioInterfaceAsyncOperation_Release(op);
     }
@@ -103,7 +115,7 @@ int pet_meter_open(int player){
     meter_reset(48000);
     return SUCCEEDED(IAudioClient_Initialize(client,AUDCLNT_SHAREMODE_SHARED,
         AUDCLNT_STREAMFLAGS_LOOPBACK|AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,2000000,0,&fmt,NULL)) &&
-        SUCCEEDED(IAudioClient_GetService(client,&IID_IAudioCaptureClient,(void**)&stream)) &&
+        SUCCEEDED(IAudioClient_GetService(client,&pet_iid_IAudioCaptureClient,(void**)&stream)) &&
         SUCCEEDED(IAudioClient_Start(client));
 }
 int pet_meter_valid(int player){return pid && pid==player_pid(player);}
