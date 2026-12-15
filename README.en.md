@@ -1,14 +1,74 @@
-https://github.com/user-attachments/assets/5ecaa1c1-579d-4eec-b2f2-d123de816bc2
-
 [简体中文](README.md) · **English** · [日本語](README.ja.md) · [한국어](README.ko.md)
 
 # Doraemon Desktop Pet
 
-**100% free.** All 32 actions, 32 expressions and four sizes are included. No in-app purchases or subscriptions. This unofficial fan project has no affiliation with or endorsement from the rights holders. The original code is available under the [MIT License](LICENSE), without warranty. The license does not grant rights to third-party characters, models or trademarks.
+**A 3D desktop pet for Windows and macOS** · Free · No purchases or subscriptions · Unofficial fan project
 
-![Doraemon and the action panel](preview.png)
+Tap his red nose for a sneeze. When Doraemon splits a dorayaki, try catching the bigger half. Miss it today and he’ll wrap it up for your next visit.
 
-[Actions](previews/动作总览.png) · [Expressions](previews/表情总览.png) · [Transparent window](previews/透明窗口.png) · [XL size](previews/超大设置.png)
+**[Download](https://github.com/xue160709/doraemon-desktop-pet/releases/latest)** · [Install guide](#download-and-install) · [Play and customize](#play-and-customize) · [Stories](#stories) · [Timers and computer activity](#timers-and-computer-activity)
+
+| [A desktop friend](videos/v1.1/desktop.mp4) | [I saved you half](videos/v1.1/stories.mp4) |
+| :---: | :---: |
+| [![Doraemon waves by the sea](previews/guide/desktop.jpg)](videos/v1.1/desktop.mp4) | [![Doraemon holds out half a dorayaki](previews/guide/stories.jpg)](videos/v1.1/stories.mp4) |
+
+Both 30-second videos have Chinese captions. Click a cover to open the MP4 file. Click any screenshot below to enlarge it.
+
+## Play and customize
+
+Right-click Doraemon or use the hover button to open the panel. Select the gear → **Language** to choose English, 简体中文, 日本語, 한국어 or the system default. Unsupported system languages fall back to English. Select **About & updates → GitHub source** to open this repository in your default browser.
+
+| 32 actions × 32 faces | XL · Up to 3× the L size |
+| :---: | :---: |
+| [![Dance selected with the Stop button visible](previews/guide/actions-en.webp)](previews/guide/actions-en.webp) | [![XL scale slider and four settings switches](previews/guide/settings-en.webp)](previews/guide/settings-en.webp) |
+
+Try **Actions → Dance**, then switch to **Faces** and choose **Wink**. For a closer look, open the gear, choose **XL** and release the slider to apply the size. Doraemon remembers your last XL setting. The screenshots show the browser preview. On the desktop, clicks pass through the transparent area.
+
+[Actions](previews/动作总览.png) · [Expressions](previews/表情总览.png) · [Transparent window](previews/透明窗口.png)
+
+| Gesture | Response |
+| --- | --- |
+| Move the pointer | Doraemon looks toward it while idle |
+| Tap the head, nose or belly | Wink, sneeze or laugh |
+| Tap the bell, hands or feet | Ring, dance, wave or kick |
+| Double-click or drag | Jump or change position |
+| Choose Sleep, then tap | Rest and wake up |
+
+**Stop** appears when you start an action. Expand **Playback** to pause, resume, skip or see progress. **Play all** runs all 32 in order. Select a face to pin it, then click again or choose **Auto face** to reset. The tray menu can show, hide, reposition or quit the app.
+
+Choose S, M, L or XL. XL defaults to twice L. Adjust it from 1.5× to 3× as screen space permits. Size, language and interaction preferences stay on your device. You can toggle idle actions, gaze, sound and effects independently.
+
+## Stories
+
+Open **Settings → Stories**. Three tabs lead to seven chapters and a bonus story. To try the scene from the second film, turn on **Remember across visits**, open **Half for tomorrow → Share a snack** and leave the bigger piece in his hands. Come back another day and tap him to see what he kept.
+
+| Half for tomorrow | A note and a propeller |
+| :---: | :---: |
+| [![Doraemon splits a dorayaki into two uneven pieces](previews/guide/snack-en.webp)](previews/guide/snack-en.webp) | [![Doraemon types a note at his little computer](previews/guide/note-en.webp)](previews/guide/note-en.webp) |
+
+In **Settings → Stories**, choose **Play together**. After two taps, pat the head, ring the bell or drag and release to finish the rhythm. After four quick pokes, try taking the offered hand. Who makes peace first affects the next automatic duet. On another day, touch your pet to recall your shared cue. Two matching new replies replace it.
+
+Choose **Share a snack**. Wait for the second offer and tap the dorayaki or the hand holding it. A missed half gets wrapped up for a later visit. If you took it, only the paper comes back.
+
+Try **Mini show** to join the encore. On the day the snack is first wrapped, choose **My turn on night watch**. Tap the belly during the second offer to let your pet eat it, or touch a hand to save it. Next time, a drawing makes up for the missing snack. After the paper is folded, **Unfold the map** on another day.
+
+In **A note → Type with me**, watch for the last Enter key. Hide your pet from the tray and show it again. The propeller brings it back with a wink. Reverse the flight halfway and the note stays with your pet. This wordless note lasts until quit. The app never reads what you type.
+
+Memory lasts until quit by default. **Remember across visits** stores only the cue, snack progress and dates on this device. Turn it off to erase the saved copy, or choose **Clear memory** to forget the current session too.
+
+## Timers and computer activity
+
+Open the clock in the panel for a one-off, recurring or scheduled reminder, or a Pomodoro set. You can pause, snooze for five minutes, or confirm each transition. Only one timer runs at a time. An overdue timer appears once when you reopen the app.
+
+| Set your Pomodoro schedule | Focus in progress |
+| :---: | :---: |
+| [![Focus length, rounds and two break lengths](previews/guide/plan-en.webp)](previews/guide/plan-en.webp) | [![18 minutes and 15 seconds remaining in the first round](previews/guide/focus-en.webp)](previews/guide/focus-en.webp) |
+
+Start with **25 minutes of focus** and a **5-minute break**. The fourth round ends with a **15-minute break**. All four values are adjustable. Confirm each step to move on. Pausing an action leaves the timer running.
+
+A thumbs-up acknowledges a break reminder. Snoozing shows a clock and adds five minutes. Interaction sounds and timer sounds have separate switches.
+
+Under Settings, open **Start at login & computer activity**. Login launch and app classification are off by default. Basic sensing is on and adjusts idle stories to input activity, load and power. App classification can defer alerts during full screen. Processing stays on this device. No typed content, screenshots, window titles or app history are saved.
 
 ## Download and install
 
@@ -39,39 +99,12 @@ The app is ad hoc signed, without a Developer ID signature or Apple notarization
 
 Download `windows-x64-setup.exe`. Run `Get-FileHash -Algorithm SHA256 .\Doraemon-1.1.0-windows-x64-setup.exe` in PowerShell from the download folder, adjusting the version as needed. Compare the hash with the EXE entry. The installer is unsigned. Only run a verified download you trust, then follow the installer prompts.
 
-## Play and customize
+<details>
+<summary>Original demo with the previous interface</summary>
 
-Right-click Doraemon or use the hover button to open the panel. Select the gear → **Language** to choose English, 简体中文, 日本語, 한국어 or the system default. Unsupported system languages fall back to English. Select **About & updates → GitHub source** to open this repository in your default browser.
+https://github.com/user-attachments/assets/5ecaa1c1-579d-4eec-b2f2-d123de816bc2
 
-| Gesture | Response |
-| --- | --- |
-| Move the pointer | Doraemon looks toward it while idle |
-| Tap the head, nose or belly | Wink, sneeze or laugh |
-| Tap the bell, hands or feet | Ring, dance, wave or kick |
-| Double-click or drag | Jump or change position |
-| Choose Sleep, then tap | Rest and wake up |
-
-**Stop** appears when you start an action. Expand **Playback** to pause, resume, skip or see progress. **Play all** runs all 32 in order. Select a face to pin it, then click again or choose **Auto face** to reset. The tray menu can show, hide, reposition or quit the app.
-
-Choose S, M, L or XL. XL defaults to twice L. Adjust it from 1.5× to 3× as screen space permits. Size, language and interaction preferences stay on your device. You can toggle idle actions, gaze, sound and effects independently.
-
-## Stories
-
-In **Settings → Stories**, choose **Play together**. After two taps, pat the head, ring the bell or drag and release to finish the rhythm. After four quick pokes, try taking the offered hand. Who makes peace first affects the next automatic duet. On another day, touch your pet to recall your shared cue. Two matching new replies replace it.
-
-Choose **Share a snack**. Wait for the second offer and tap the dorayaki or the hand holding it. A missed half gets wrapped up for a later visit. If you took it, only the paper comes back.
-
-Try **Mini show** to join the encore. On the day the snack is first wrapped, choose **My turn on night watch**. Tap the belly during the second offer to let your pet eat it, or touch a hand to save it. Next time, a drawing makes up for the missing snack. After the paper is folded, **Unfold the map** on another day.
-
-In **A note → Type with me**, watch for the last Enter key. Hide your pet from the tray and show it again. The propeller brings it back with a wink. Reverse the flight halfway and the note stays with your pet. This wordless note lasts until quit. The app never reads what you type.
-
-Memory lasts until quit by default. **Remember across visits** stores only the cue, snack progress and dates on this device. Turn it off to erase the saved copy, or choose **Clear memory** to forget the current session too. A thumbs-up acknowledges a break reminder. Snoozing shows a clock and adds five minutes. Interaction sounds and timer sounds have separate switches.
-
-## Timers and computer activity
-
-Open the clock in the panel for a one-off, recurring or scheduled reminder, or a Pomodoro set. You can pause, snooze for five minutes, or confirm each transition. Only one timer runs at a time. An overdue timer appears once when you reopen the app.
-
-Under Settings, open **Start at login & computer activity**. Login launch and app classification are off by default. Basic sensing is on and adjusts idle stories to input activity, load and power. App classification can defer alerts during full screen. Processing stays on this device. No typed content, screenshots, window titles or app history are saved.
+</details>
 
 ## Build and test
 
@@ -87,3 +120,7 @@ npm start
 - Windows — `npm run tauri -- build --bundles nsis` writes to `src-tauri/target/release/bundle/nsis/`.
 - Browser tests — `npx playwright-core install chromium`, then `npm run test:ui` and `node test/languages.mjs`. On macOS run `npm run test:native` for the native windows.
 - GitHub Actions — run **Desktop release** on main. Select **publish** to release two PKGs, two DMGs, the Windows EXE and checksums after independent Apple silicon, Intel and Windows installation tests. Keep signing material and credentials out of Git.
+
+## License and credits
+
+This unofficial fan project has no affiliation with or endorsement from the rights holders. The original code is available under the [MIT License](LICENSE), without warranty. The license does not grant rights to third-party characters, models or trademarks.
