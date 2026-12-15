@@ -8,11 +8,11 @@
 
 **[다운로드](https://github.com/xue160709/doraemon-desktop-pet/releases/latest)** · [다운로드 및 설치](#다운로드-및-설치) · [사용법과 설정](#사용법과-설정) · [극장](#극장) · [타이머와 컴퓨터 상태](#타이머와-컴퓨터-상태)
 
-| [바탕 화면 속 친구](videos/v1.1/desktop.mp4) | [반쪽은 네 거야](videos/v1.1/stories.mp4) |
-| :---: | :---: |
-| [![바닷가에서 손을 흔드는 도라에몽](previews/guide/desktop.jpg)](videos/v1.1/desktop.mp4) | [![도라야키 반쪽을 건네는 도라에몽](previews/guide/stories.jpg)](videos/v1.1/stories.mp4) |
+**반쪽은 네 거야** · 30초 · 중국어 자막
 
-두 영상은 각각 30초이며 중국어 자막이 있어요. 표지를 누르면 MP4 파일이 열려요. 아래 스크린샷은 클릭하면 커집니다.
+https://github.com/user-attachments/assets/38999832-fb8d-42ce-a243-b743d2cdabca
+
+[영상 다운로드](videos/v1.1/stories.mp4) · [첫 번째 영상 〈바탕 화면 속 친구〉](videos/v1.1/desktop.mp4)
 
 ## 사용법과 설정
 

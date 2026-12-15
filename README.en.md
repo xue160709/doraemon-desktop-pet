@@ -8,11 +8,11 @@ Tap his red nose for a sneeze. When Doraemon splits a dorayaki, try catching the
 
 **[Download](https://github.com/xue160709/doraemon-desktop-pet/releases/latest)** · [Install guide](#download-and-install) · [Play and customize](#play-and-customize) · [Stories](#stories) · [Timers and computer activity](#timers-and-computer-activity)
 
-| [A desktop friend](videos/v1.1/desktop.mp4) | [I saved you half](videos/v1.1/stories.mp4) |
-| :---: | :---: |
-| [![Doraemon waves by the sea](previews/guide/desktop.jpg)](videos/v1.1/desktop.mp4) | [![Doraemon holds out half a dorayaki](previews/guide/stories.jpg)](videos/v1.1/stories.mp4) |
+**I saved you half** · 30 seconds · Chinese captions
 
-Both 30-second videos have Chinese captions. Click a cover to open the MP4 file. Click any screenshot below to enlarge it.
+https://github.com/user-attachments/assets/38999832-fb8d-42ce-a243-b743d2cdabca
+
+[Download this video](videos/v1.1/stories.mp4) · [First film — A desktop friend](videos/v1.1/desktop.mp4)
 
 ## Play and customize
 

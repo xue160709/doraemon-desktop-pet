@@ -8,11 +8,11 @@
 
 **[免费下载](https://github.com/xue160709/doraemon-desktop-pet/releases/latest)** · [安装指南](#下载安装) · [和它玩](#和它玩) · [超大模式](#调整大小) · [小剧场](#桌角小剧场) · [番茄钟](#提醒休息和番茄钟)
 
-| [把童年放回桌面](videos/v1.1/desktop.mp4) | [给你留了半个](videos/v1.1/stories.mp4) |
-| :---: | :---: |
-| [![哆啦 A 梦在海边桌面挥手](previews/guide/desktop.jpg)](videos/v1.1/desktop.mp4) | [![哆啦 A 梦捧着留给你的半个铜锣烧](previews/guide/stories.jpg)](videos/v1.1/stories.mp4) |
+**《给你留了半个》** · 30 秒
 
-两支短片各 30 秒，点封面查看或下载 MP4。下方截图可以点开放大。
+https://github.com/user-attachments/assets/38999832-fb8d-42ce-a243-b743d2cdabca
+
+[下载本片](videos/v1.1/stories.mp4) · [第一支《把童年放回桌面》](videos/v1.1/desktop.mp4)
 
 ## 和它玩
 

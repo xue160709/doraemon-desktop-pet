@@ -8,11 +8,11 @@
 
 **[ダウンロード](https://github.com/xue160709/doraemon-desktop-pet/releases/latest)** · [ダウンロードとインストール](#ダウンロードとインストール) · [遊び方と設定](#遊び方と設定) · [小劇場](#小劇場) · [タイマーとパソコンの状態](#タイマーとパソコンの状態)
 
-| [デスクトップの友だち](videos/v1.1/desktop.mp4) | [半分取っておいたよ](videos/v1.1/stories.mp4) |
-| :---: | :---: |
-| [![海辺で手を振るドラえもん](previews/guide/desktop.jpg)](videos/v1.1/desktop.mp4) | [![どら焼きの半分を差し出すドラえもん](previews/guide/stories.jpg)](videos/v1.1/stories.mp4) |
+**「半分取っておいたよ」** · 30 秒 · 中国語字幕
 
-動画は各 30 秒で、字幕は中国語です。表紙をクリックすると MP4 ファイルを開けます。以下の画面はクリックで拡大できます。
+https://github.com/user-attachments/assets/38999832-fb8d-42ce-a243-b743d2cdabca
+
+[動画をダウンロード](videos/v1.1/stories.mp4) · [第 1 作「デスクトップの友だち」](videos/v1.1/desktop.mp4)
 
 ## 遊び方と設定
 
