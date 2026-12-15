@@ -22,9 +22,9 @@ Choose one installer from [Releases](https://github.com/xue160709/doraemon-deskt
 
 ### Check for updates
 
-On v1.0.0, quit the pet and install the new version manually once. From v1.1.0, the pet checks GitHub about 10 seconds after launch and every 24 hours while running. It downloads updates in the background. Failed checks, downloads and verification stay silent. Once the signature and version are verified, choose **Restart now** to install or **Later** to keep using the pet. The downloaded update remains available in Settings under **Restart to update**.
+On v1.0.0, quit the pet and install the new version manually once. From v1.1.0, the pet checks GitHub about 10 seconds after launch and every 24 hours while running. It downloads updates in the background. Failed checks, downloads and verification stay silent. Once the signature and version are verified, choose **Restart now** to install or **Later** to keep using the pet. The downloaded update remains available under **Settings → About & updates → Restart to update**.
 
-Right-click the pet → gear → **Check for updates** to check manually, see progress and errors, or turn off automatic checks and downloads. Manual updates remain available. On macOS, run the pet from Applications.
+Right-click the pet → gear → **About & updates → Check for updates** to check manually, see progress and errors, or turn off automatic checks and downloads. Manual updates remain available. On macOS, run the pet from Applications.
 
 ### macOS 13 or later
 
@@ -41,7 +41,7 @@ Download `windows-x64-setup.exe`. Run `Get-FileHash -Algorithm SHA256 .\Doraemon
 
 ## Play and customize
 
-Right-click Doraemon or use the hover button to open the panel. Select the gear → **Language** to choose English, 简体中文, 日本語, 한국어 or the system default. Unsupported system languages fall back to English. Select **GitHub source** next to the disclaimer to open this repository in your default browser.
+Right-click Doraemon or use the hover button to open the panel. Select the gear → **Language** to choose English, 简体中文, 日本語, 한국어 or the system default. Unsupported system languages fall back to English. Select **About & updates → GitHub source** to open this repository in your default browser.
 
 | Gesture | Response |
 | --- | --- |
@@ -51,7 +51,7 @@ Right-click Doraemon or use the hover button to open the panel. Select the gear 
 | Double-click or drag | Jump or change position |
 | Choose Sleep, then tap | Rest and wake up |
 
-Play, pause, skip or stop an action. **Play all** runs all 32 in order. Select a face to pin it, then click again or choose **Auto face** to reset. The tray menu can show, hide, reposition or quit the app.
+**Stop** appears when you start an action. Expand **Playback** to pause, resume, skip or see progress. **Play all** runs all 32 in order. Select a face to pin it, then click again or choose **Auto face** to reset. The tray menu can show, hide, reposition or quit the app.
 
 Choose S, M, L or XL. XL defaults to twice L. Adjust it from 1.5× to 3× as screen space permits. Size, language and interaction preferences stay on your device. You can toggle idle actions, gaze, sound and effects independently.
 

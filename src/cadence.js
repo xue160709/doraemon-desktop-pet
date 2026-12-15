@@ -27,7 +27,9 @@ export function motionClock() {
     // frame drops a full refresh whenever a 16.67 ms callback is a little early.
     if(dirty || fps!==previousRate) nextPaint=now
     previousRate=fps
-    if(now+2<nextPaint) return false
+    // At 60 Hz, a switch on a frame 2 ms late followed by one 2 ms
+    // early can otherwise cost a full refresh. Keep the lower budgets tight.
+    if(now+(fps===60?4:2)<nextPaint) return false
     const interval=1000/fps
     nextPaint=Math.max(nextPaint+interval,now+interval*.5)
     return true

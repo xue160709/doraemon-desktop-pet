@@ -38,6 +38,16 @@ const pack=JSON.parse(await readFile(resolve(dir,'story/manifest.json'),'utf8'))
 const hash=data=>createHash('sha256').update(data).digest('hex')
 assert.equal(pack.version,1)
 assert.equal(pack.target.sha256,hash(glb),'剧情资源不是为当前骨骼制作的')
+// Validate the proxy bindings at build time so the runtime can compile
+// interpolants lazily without discovering a bad target during playback.
+function bindings(model,clip) {
+  return clip.channels.map(({target,sampler})=>{
+    const {input,output}=clip.samplers[sampler]
+    const {type,count}=model.accessors[output]
+    return [model.nodes[target.node].name,target.path,type,count/model.accessors[input].count]
+  }).sort()
+}
+const rig=bindings(doc,doc.animations[0])
 const ids=new Set(catalog.moves.map(m=>m.id))
 const propIds=new Set(pack.props.map(p=>p.id))
 assert.equal(propIds.size,pack.props.length)
@@ -49,6 +59,7 @@ for(const scene of pack.clips) {
   const source=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
   assert.equal(source.animations[0].name,scene.id)
   assert.equal(source.animations[0].channels.length,pack.target.tracks)
+  assert.deepEqual(bindings(source,source.animations[0]),rig,'剧情动作绑定不一致 '+scene.id)
   for(const id of scene.props??[]) assert.ok(propIds.has(id),scene.id+' 缺少 '+id)
   if(scene.window) assert.ok(scene.window[0]>=0 && scene.window[0]<scene.window[1] && scene.window[1]<=scene.duration)
   for(const [i,m] of scene.markers.entries())

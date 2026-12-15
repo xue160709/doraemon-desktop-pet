@@ -10,6 +10,15 @@ try {
     await page.waitForSelector('[data-ready=true]')
     assert.equal(await page.title(),title)
     assert.equal(await page.inputValue('#language'),code)
+    assert.ok(await page.isVisible('#language'))
+    assert.ok(await page.isHidden('#repository'))
+    const gaze=page.locator('[data-setting="gaze"]')
+    const initial=await gaze.getAttribute('aria-checked')
+    await page.locator('.toggle-card:has([data-setting="gaze"]) strong').click()
+    assert.notEqual(await gaze.getAttribute('aria-checked'),initial)
+    await gaze.press('Space')
+    assert.equal(await gaze.getAttribute('aria-checked'),initial)
+    await page.click('#about')
     const free={zh:'完全免费',ja:'完全無料',en:'100% free',ko:'완전 무료'}[code]
     assert.equal(await page.innerText('.notice strong'),free)
     const link=page.locator('#repository')
@@ -28,11 +37,25 @@ try {
     assert.equal(await page.innerText('#terms strong'),free)
     assert.match(await page.innerText('#terms'),/MIT/)
     await page.click('#acknowledge')
-    await page.click('[data-width="640"]')
-    assert.ok(await page.isVisible('#disclaimer'))
-    assert.ok(await link.isVisible())
-    assert.ok(await page.evaluate(()=>document.querySelector('#home').getBoundingClientRect().bottom<=document.querySelector('.sheet').getBoundingClientRect().bottom))
-    await page.click('[data-width="256"]')
+    await page.keyboard.press('Escape')
+    assert.ok(await page.isHidden('#about-dialog'))
+    assert.ok(await page.isVisible('#language'),'Escape closes only the current dialog')
+    for(const size of ['640','256']) {
+      await page.click('[data-width="'+size+'"]')
+      assert.ok(await page.locator('#settings').evaluate(el=>el.scrollHeight<=el.clientHeight && el.scrollWidth<=el.clientWidth),code+' '+size)
+      assert.ok(await page.evaluate(()=>document.querySelector('#home').getBoundingClientRect().bottom<=document.querySelector('.sheet').getBoundingClientRect().bottom))
+      const toggles=page.locator('#settings [role=switch]')
+      assert.equal(await toggles.count(),4)
+      for(const b of await toggles.all()) {
+        const help=page.locator('#'+await b.getAttribute('aria-describedby'))
+        assert.ok(await help.isHidden() && (await help.textContent()).trim())
+        assert.equal(await b.evaluate(el=>el.closest('label').title),await help.textContent())
+      }
+      await page.click('#about')
+      assert.ok(await page.isVisible('#disclaimer') && await link.isVisible())
+      assert.ok(await page.isVisible('#check-update'))
+      await page.click('#about-close')
+    }
     await page.evaluate(()=>{
       const $=s=>document.querySelector(s)
       const fit=selector=>{
@@ -69,6 +92,17 @@ try {
         assert.deepEqual(overflow,[])
       }
     }
+    await page.click('#playback')
+    await page.click('#sequence')
+    await page.click('#pause')
+    assert.ok(await page.isVisible('#stop'))
+    assert.ok(await page.locator('footer').evaluate(footer=>{
+      const sheet=footer.closest('.sheet').getBoundingClientRect()
+      return footer.getBoundingClientRect().bottom<=sheet.bottom &&
+        [...footer.querySelectorAll('button,.transport,.now')].every(el=>el.scrollWidth<=el.clientWidth+1)
+    }),code+' playback')
+    await page.click('#stop')
+    await page.click('#playback')
     await page.click('#options')
     console.log(code,title,'OK')
   }

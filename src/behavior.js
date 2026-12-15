@@ -38,7 +38,7 @@ export function companion(catalog, initial, random=Math.random, memory) {
   const takes = new Map(scenes.map(row=>[row.id,row]))
   const state = {
     ...preferences(initial), mode:'idle', index:byId.get('Wave'), elapsed:0,
-    serial:0, face:-1, storyFace:-1, story:null, chapter:false, scene:null, recall:null, feedback:null, paused:false, sequence:false
+    serial:0, face:-1, storyFace:-1, story:null, chapter:false, scene:null, recall:null, feedback:null, paused:false, sequence:false, manual:false
   }
   const stories=director(random)
   const hasSnack=snackTakes.every(id=>takes.has(id))
@@ -78,6 +78,7 @@ export function companion(catalog, initial, random=Math.random, memory) {
     state.elapsed=0
     state.paused=false
     state.sequence=false
+    state.manual=false
     rest()
   }
   function play(index,sequence=false) {
@@ -85,8 +86,9 @@ export function companion(catalog, initial, random=Math.random, memory) {
     begin('playing')
     state.index=index
     state.sequence=sequence
+    state.manual=true
   }
-  function act(id) {play(byId.get(id))}
+  function act(id) {perform({id})}
   function perform(next,completed=false) {
     if(!next) return
     if(takes.has(next.id)) {
@@ -100,6 +102,8 @@ export function companion(catalog, initial, random=Math.random, memory) {
       if(!next.thread) return
     }
     beat=next
+    // A delivered note uses manual scheduling rules, but is a reaction to landing.
+    state.manual=!!next.manual && next.story!=='delivered'
     state.chapter=next.thread==='chapter'
     state.storyFace=next.face??-1
     state.story=next.story

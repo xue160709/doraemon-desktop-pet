@@ -8,6 +8,15 @@ use std::time::{Duration, Instant};
 
 const RATE: usize = 24_000;
 const FADE: usize = RATE / 125; // 8 ms
+const FADE_WEIGHTS: [f32; FADE] = {
+    let (mut t, mut i) = ([0.0f32; FADE], 0);
+    while i < FADE {
+        let x = i as f32 / (FADE - 1) as f32;
+        t[i] = x * x * (3.0 - 2.0 * x);
+        i += 1;
+    }
+    t
+};
 
 // The typing rig alternates hands every 200–233 ms. Preserve a close pair
 // during startup without playing a burst of delayed keystrokes.
@@ -154,23 +163,27 @@ impl Mixer {
         };
     }
 
-    fn render(&mut self, dst: &mut [i16]) {
-        for sample in dst {
-            let mut new = 0;
-            if let [lo, hi, rest @ ..] = self.data {
-                new = i16::from_le_bytes([*lo, *hi]);
-                self.data = rest;
-            }
-            if self.offset < FADE {
-                let x = self.offset as f32 / (FADE - 1) as f32;
-                let w = x * x * (3. - 2. * x);
-                *sample =
-                    ((1. - w) * self.tail[self.offset] as f32 + w * new as f32).round() as i16;
+    fn render(&mut self, mut dst: &mut [i16]) {
+        if self.offset < FADE {
+            let n = (FADE - self.offset).min(dst.len());
+            for s in &mut dst[..n] {
+                let new = self.data.split_at_checked(2).map_or(0, |(b, r)| {
+                    self.data = r;
+                    i16::from_le_bytes([b[0], b[1]])
+                });
+                let w = FADE_WEIGHTS[self.offset];
+                *s = ((1. - w) * self.tail[self.offset] as f32 + w * new as f32).round() as i16;
                 self.offset += 1;
-            } else {
-                *sample = new;
             }
+            dst = &mut dst[n..];
         }
+        let n = (self.data.len() / 2).min(dst.len());
+        let (head, tail) = dst.split_at_mut(n);
+        for (o, c) in head.iter_mut().zip(self.data[..n * 2].chunks_exact(2)) {
+            *o = i16::from_le_bytes([c[0], c[1]]);
+        }
+        self.data = &self.data[n * 2..];
+        tail.fill(0);
     }
 }
 

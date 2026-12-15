@@ -5,6 +5,8 @@ export function resolveLanguage(choice, system) {
   return Object.hasOwn(languages,lang) ? lang : 'en'
 }
 const phrases = {
+  '关于与更新':['About & updates','情報と更新','정보 및 업데이트'],
+  '关闭':['Close','閉じる','닫기'],
   '检查更新':['Check for updates','更新を確認','업데이트 확인'],
   '新版本':['Update available','新しいバージョン','새 버전'],
   '当前版本':['Current version','現在のバージョン','현재 버전'],
@@ -111,8 +113,8 @@ const phrases = {
   '等空闲时再试':['Try again after quiet time','静かな時間のあとで','잠시 후에 다시 해요'],
   '闹钟声音':['Timer sound','タイマー音','타이머 소리'],
   '试听':['Preview','試聴','미리 듣기'],
-  '触碰和手动播放动作时发声':['Sounds for touch and chosen actions','タッチと手動再生に効果音を付ける','터치와 직접 고른 동작에 효과음 재생'],
-  '互动声音':['Interaction sounds','ふれあいの音','상호작용 소리'],
+  '触碰和手动播放动作时发声':['Play sounds for taps and actions you choose','タッチと手動再生に効果音を付ける','터치와 직접 고른 동작에 효과음 재생'],
+  '互动声音':['Action sounds','ふれあいの音','상호작용 소리'],
   '休息提醒':['Break reminder', '休憩リマインダー', '휴식 알림'],
   '番茄钟':['Pomodoro', 'ポモドーロ', '뽀모도로'],
   '提醒方式':['Schedule', '通知方法', '알림 방식'],
@@ -233,6 +235,8 @@ const phrases = {
   '回到右下角':['Move to bottom right','右下に戻す','오른쪽 아래로'],
   '退出桌宠':['Quit','終了','종료'],
   '睡一会儿':['Sleep','おやすみ','재우기'],
+  '播放控制':['Playback','再生操作','재생 제어'],
+  '停止':['Stop','停止','정지'],
   '播放':['Play','再生','재생'],
   '下一个动作':['Next action','次の動き','다음 동작'],
   '停止动作':['Stop','停止','정지'],

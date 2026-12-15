@@ -8,6 +8,14 @@
 #import <mach/mach_time.h>
 #import "native.h"
 
+// Same top-left coordinates as Tao's window position, before its conversion
+// to physical pixels. A primary-display switch cannot leave a stale scale.
+void pet_cursor(double *x, double *y) {
+    NSPoint p = NSEvent.mouseLocation;
+    *x = p.x;
+    *y = CGDisplayPixelsHigh(CGMainDisplayID()) - p.y;
+}
+
 static void power(PetSample *out) {
     CFTypeRef snapshot = IOPSCopyPowerSourcesInfo();
     if (!snapshot) return;

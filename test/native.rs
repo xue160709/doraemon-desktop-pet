@@ -47,9 +47,9 @@ pub fn install(app: &tauri::App) {
     } else if flight {
         13
     } else if check_deadline {
-        21
+        24
     } else {
-        19
+        22
     };
     let count = std::sync::atomic::AtomicUsize::new(0);
     app.listen_any("check-outcome", move |event| {
@@ -140,6 +140,7 @@ pub fn install(app: &tauri::App) {
         }
         panel.eval(r#"
           requireCheck($('#cards').children.length===8 && $('#pocket').dataset.mode!=='loading','panel received pet state')
+          requireCheck($('#controls').hidden && $('#stop').hidden,'automatic greeting leaves playback controls hidden')
           $('#cards').children[1].click()
         "#).unwrap();
         wait();
@@ -148,8 +149,19 @@ pub fn install(app: &tauri::App) {
         )
         .unwrap();
         panel
-            .eval("$('#pause').click(); $('#faces').click(); $('#cards').children[1].click()")
+            .eval(
+                r#"
+          $('#playback').click()
+          const initialTime = parseFloat($('#status span').textContent)
+        "#,
+            )
             .unwrap();
+        wait();
+        panel.eval(r#"
+          requireCheck($('#stop').clientWidth>0 && parseFloat($('#status span').textContent)>initialTime,
+            'manual playback reveals Stop and advances the expanded playhead')
+          $('#pause').click(); $('#faces').click(); $('#cards').children[1].click()
+        "#).unwrap();
         wait();
         pet.eval("requireCheck($('#pet').dataset.paused==='true' && $('#pet').dataset.face==='1','pause and pin expression')").unwrap();
         panel
@@ -176,6 +188,9 @@ pub fn install(app: &tauri::App) {
         panel
             .eval(format!(
                 r#"
+          requireCheck($('#language').clientWidth>0 && !$('#repository').clientWidth &&
+            $('#settings').scrollHeight<=$('#settings').clientHeight,'language is visible and advanced details are tucked away')
+          $('#about').click()
           const source = $('#repository')
           requireCheck(source.href === '{}' && source.clientWidth > 0 && source.target === '_blank',
             'visible GitHub link matches native browser destination')
@@ -191,6 +206,7 @@ pub fn install(app: &tauri::App) {
                 .eval("if ($('#repository-error').open) report('FAIL system browser launch')")
                 .unwrap();
         }
+        panel.eval("$('#about-close').click()").unwrap();
         let (w, h) = size(&pet).unwrap();
         if (w, h) != (192., 216.) {
             eprintln!("Invalid native size {w}x{h}");

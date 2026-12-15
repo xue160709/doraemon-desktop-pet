@@ -73,9 +73,7 @@ pub fn play_sound(
 
 #[tauri::command]
 pub fn stop_sound(window: tauri::WebviewWindow, action: bool) -> Result<(), String> {
-    if window.label() != "pet" {
-        return Err("Pet only".into());
-    }
+    super::require_pet(&window)?;
     window.state::<Alarm>().output.stop(action);
     Ok(())
 }
@@ -176,9 +174,7 @@ pub fn set_alarm(
     sound: Option<String>,
     active: Option<bool>,
 ) -> Result<(), String> {
-    if window.label() != "pet" {
-        return Err("Pet only".into());
-    }
+    super::require_pet(&window)?;
     alarm
         .scheduler
         .send(Request {

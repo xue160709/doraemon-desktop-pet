@@ -20,7 +20,6 @@ window.portrait=async(icon=false)=>{
   model.updateMatrixWorld(true)
   faceDriver(model)(expressions[1][1])
   model.updateMatrixWorld(true)
-  trackLights(bones)
   model.traverse(n=>{
     if(!n.isSkinnedMesh) return
     const g=n.geometry
@@ -39,6 +38,8 @@ window.portrait=async(icon=false)=>{
   const camera=new T.OrthographicCamera(-r,r,r,-r,.01,10)
   camera.position.copy(center)
   camera.position.z+=4
+  camera.updateMatrixWorld()
+  trackLights(bones,camera)
   renderer.render(scene,camera)
   const canvas=renderer.domElement
   document.body.style.cssText='margin:0;background:transparent'

@@ -71,31 +71,35 @@ export function storyPanel(root) {
     if(snack==='mapped' && !snackReady) return t('地图上的红叉找到了。今天就探险到这里。')
     return t('等它第二次递过来，点一下铜锣烧或捧着它的手，就能接住。')
   }
+  const joinDuet=$('#join-duet'), joinShow=$('#join-show'), endingVal=$('.ending b')
+  const snackRehearsal=$('#snack-story .rehearsal p'), snackGuide=$('#snack-story .guide')
+  const joinSnack=$('#join-snack'), parcelVal=$('.parcel b')
+  const joinTyping=$('#join-typing'), letterVal=$('.letter b')
+  const settingDesc=$('.setting p'), forgetBtn=$('#forget-stories')
   function paint(state) {
     const ready=state.mode!=='sleep' && canJoin(state.world,state.timer)
     const reason=state.mode==='sleep'?t('请先叫醒它'):t('等空闲时再试')
-    $('#join-duet').disabled=$('#join-show').disabled=!ready
-    $('#join-duet').textContent=ready?t('一起打拍子'):reason
-    $('.ending b').textContent=endings[state.ending]??t('还没约好')
-    const playing=['snack','watch','map'].includes(state.story)
+    joinDuet.disabled=joinShow.disabled=!ready
+    joinDuet.textContent=ready?t('一起打拍子'):reason
+    endingVal.textContent=endings[state.ending]??t('还没约好')
+    const playing=state.story==='snack' || state.story==='watch' || state.story==='map'
     const paper=['shared','empty','eaten','marked','drawing','paperSaved','mapped'].includes(state.snack)
-    $('#snack-story .rehearsal p').textContent=hint(state)
-    $('#snack-story .guide').textContent=state.canWatch || state.story==='watch'?t('不回应，它也会重新包好。关掉桌宠不会把点心吃掉。'):
+    snackRehearsal.textContent=hint(state)
+    snackGuide.textContent=state.canWatch || state.story==='watch'?t('不回应，它也会重新包好。关掉桌宠不会把点心吃掉。'):
       paper?t('点心只有一份，下一次打开口袋，故事会接着往下走。'):
       t('今天只有一份。没有接住的那半，它会包好，等你改天回来。')
-    const snack=$('#join-snack')
-    snack.dataset.action=state.canWatch?'watch':'snack'
-    snack.disabled=!ready || (!state.snackReady && !state.canWatch) || playing
-    snack.textContent=!ready?reason:playing?t('正在演出'):state.canWatch?t('今天换我守夜'):
+    joinSnack.dataset.action=state.canWatch?'watch':'snack'
+    joinSnack.disabled=!ready || (!state.snackReady && !state.canWatch) || playing
+    joinSnack.textContent=!ready?reason:playing?t('正在演出'):state.canWatch?t('今天换我守夜'):
       !state.snackReady?t('明天再来'):state.snack==='paperSaved'?t('摊开地图'):
       state.snack && state.snack!=='mapped'?t('看看口袋'):t('一起分点心')
-    $('.parcel b').textContent=portions[state.snack]??t('还没打开')
+    parcelVal.textContent=portions[state.snack]??t('还没打开')
     const typing=state.story==='typing'
-    $('#join-typing').disabled=!ready || typing || state.note==='away'
-    $('#join-typing').textContent=!ready?reason:typing?t('正在演出'):t('陪我打电脑')
-    $('.letter b').textContent=state.note==='away'?t('在路上'):state.note==='ready'?t('写好了'):typing?t('在想怎么写'):t('还没动笔')
-    $('.setting p').textContent=state.rememberStories?t('只存在本机。关闭会删除存档。'):t('仅记到退出。开启后，下次打开还记得。')
-    $('#forget-stories').disabled=!state.ending && !state.snack && !state.note && !playing
+    joinTyping.disabled=!ready || typing || state.note==='away'
+    joinTyping.textContent=!ready?reason:typing?t('正在演出'):t('陪我打电脑')
+    letterVal.textContent=state.note==='away'?t('在路上'):state.note==='ready'?t('写好了'):typing?t('在想怎么写'):t('还没动笔')
+    settingDesc.textContent=state.rememberStories?t('只存在本机。关闭会删除存档。'):t('仅记到退出。开启后，下次打开还记得。')
+    forgetBtn.disabled=!state.ending && !state.snack && !state.note && !playing
   }
   return {paint}
 }

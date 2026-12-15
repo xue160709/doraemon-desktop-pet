@@ -7,15 +7,33 @@ import {alarmSound,timerStep,restoreTimer,plan} from './timers.js'
 import {message} from './clock-panel.js'
 import {lang,t} from './locale.js'
 import {preference,resolveLanguage,translate} from './i18n.js'
-import { companion, preferences, selectedWidth } from './behavior.js'
-import { desktop, native, on, pocket, publish, restartUpdate } from './bridge.js'
-import { stage } from './stage.js'
+import {companion,preferences,selectedWidth} from './behavior.js'
+import {desktop,native,on,pocket,publish,publishProgress,readJSON,restartUpdate,writeJSON} from './bridge.js'
+import {stage} from './stage.js'
 
 const $=selector=>document.querySelector(selector)
 const pet=$('#pet'), canvas=$('canvas'), hint=$('.hint'), quick=$('#quick')
-const updateNotice=$('#update-notice')
-let updateVersion=null
-let language=lang
+const updateNotice=$('#update-notice'), noticeStatus=updateNotice.querySelector('strong')
+const alarm=$('#alarm'), alarmTitle=alarm.querySelector('strong')
+const confirmBtn=$('#confirm-time'), snoozeBtn=$('#snooze-time')
+const ack=$('#ack'), ackThumb=ack.querySelector('.thumb'), ackBadge=ack.querySelector('b')
+const effectsLayer=$('#effects'), notes=$('#rhythm')
+
+const EFFECT_KIND={
+  Kiss:'heart',Bashful:'heart',Moved:'heart',Wink:'heart',
+  Dance:'note',Whistle:'note',Cheer:'spark',Jump:'spark',Proud:'spark',Spin:'spark'
+}
+const EFFECT_ART={
+  heart:'<svg viewBox="0 0 24 24"><path fill="#ff5a70" d="M12 21C-8 9 5-2 12 6 19-2 32 9 12 21Z"/></svg>',
+  spark:'<svg viewBox="0 0 24 24"><path fill="#ffbf24" d="M12 1Q13 11 22 12 13 13 12 23 11 13 2 12 11 11 12 1Z"/></svg>',
+  note:'<svg viewBox="0 0 24 24"><path fill="#149fef" d="M9 4 21 1v14a4 3.5 0 1 1-3-3V6l-6 1.5V17a4 3.5 0 1 1-3-3Z"/></svg>',
+  sleep:'<svg viewBox="0 0 24 24"><path d="M5 5h14L5 19h14" stroke="#3299ea" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+}
+const MENU_LABELS=['打开动作面板','随机做个动作','睡觉 / 叫醒','隐藏 / 显示桌宠','回到右下角','退出哆啦 A 梦','结束计时']
+const SETTINGS_KEY='dora-settings-v1', STORY_KEY='dora-stories-v1', TIMER_KEY='dora-timer-v1'
+const canvasLabel=canvas.getAttribute('aria-label')
+
+let updateVersion=null, language=lang
 function localize(code) {
   language=code
   const tr=key=>translate(code,key)
@@ -30,37 +48,28 @@ function localize(code) {
   if(updateVersion) renderUpdateNotice()
   $('#error').firstChild.textContent=tr('模型加载失败')
   $('#error button').textContent=tr('重新载入')
-  native('localize_menu',{title:document.title,labels:['打开动作面板','随机做个动作','睡觉 / 叫醒','隐藏 / 显示桌宠','回到右下角','退出哆啦 A 梦','结束计时'].map(tr)})
+  native('localize_menu',{title:document.title,labels:MENU_LABELS.map(tr)})
 }
-const canvasLabel=canvas.getAttribute('aria-label')
 localize(lang)
 window.addEventListener('storage',e=>{
   if(e.key===preference) {localize(resolveLanguage(e.newValue,navigator.language));renderAlarm()}
 })
-const key='dora-settings-v1'
-let saved
-try { saved=JSON.parse(localStorage.getItem(key)) } catch {}
-const storyKey='dora-stories-v1'
-const petLife=companion(__CATALOG__,saved,Math.random,{
-  read(){try{return JSON.parse(localStorage.getItem(storyKey))}catch{return null}},
-  write(data){
-    try {
-      if(data) localStorage.setItem(storyKey,JSON.stringify(data))
-      else localStorage.removeItem(storyKey)
-    } catch {}
-  }
+
+const petLife=companion(__CATALOG__,readJSON(SETTINGS_KEY),Math.random,{
+  read:()=>readJSON(STORY_KEY),
+  write:data=>writeJSON(STORY_KEY,data)
 })
 const takes=new Map(__CATALOG__.scenes.map(row=>[row.id,row]))
 const {state}=petLife
 const foley=soundtrack(name=>playSound(name,'action'),()=>stopSound('action'))
-let panelOpen=!desktop, visible=true, ready=false, press=null, lastHit=false
+let panelOpen=!desktop, reportProgress=false, visible=true, ready=false, press=null, lastHit=false
 let hintTimer, clickTimer, pendingReply=null, previousTap=null, frameToken
 let lastReport=0, lastSerial=-1, lastPaint=0, lastTick=0, seconds=0, stillFrames=0
+let view, lastDraw=-1, reading=false, nextRead=0, localMotion=0, lastPointer=null
+let petW=0, petH=0
 const cadence=motionClock()
-let view,lastDraw=-1,reading=false,nextRead=0,localMotion=0,lastPointer=null
 const canPlayAction=()=>state.sound && !state.world?.quiet && state.timer?.status!=='due'
-// Flight temporarily owns the renderer. Keep the original motion, sleep or
-// paused playhead intact, including its last physical contact and timer.
+
 const travelPose={serial:'travel',mode:'playing',scene:null,elapsed:0,face:-1,storyFace:-1}
 const flight=flightDirector({
   scores:{FlyIn:sceneScore(takes.get('FlyIn')),FlyOut:sceneScore(takes.get('FlyOut'))},
@@ -71,9 +80,7 @@ const flight=flightDirector({
     view.draw(travelPose,seconds,dt,null,rotor)
   },
   commit:(generation,immediate)=>native('visibility_frame',{generation,immediate}).catch(console.warn),
-  cue(name) {
-    if(canPlayAction()) playSound(name,'action')
-  },
+  cue(name) { if(canPlayAction()) playSound(name,'action') },
   leave:()=>petLife.depart(),
   land(returned) {
     if(returned) petLife.arrive()
@@ -83,9 +90,7 @@ const flight=flightDirector({
 })
 function finishFlight() {
   delete pet.dataset.flight
-  lastDraw=-1
-  stillFrames=0
-  nextRead=0
+  lastDraw=-1; stillFrames=0; nextRead=0
   lastPaint=performance.now()
   petLife.rest()
   renderAlarm()
@@ -96,9 +101,7 @@ function requestFlight(message) {
   if(press?.dragging) petLife.drop(false)
   if(press && canvas.hasPointerCapture(press.id)) canvas.releasePointerCapture(press.id)
   press=lastPointer=previousTap=null
-  cancelTap()
-  dismissAck()
-  showHint('')
+  cancelTap(); dismissAck(); showHint('')
   foley.advance({...state,paused:true})
   stopSound('action')
   lastHit=false
@@ -111,13 +114,8 @@ function windowChanged(message) {
   if(!flight.confirmed(message)) return
   const changed=visible!==message.visible
   visible=message.visible
-  if(!visible) {
-    cancelTap()
-    dismissAck()
-    stopSound('action')
-  }
+  if(!visible) { cancelTap(); dismissAck(); stopSound('action') }
   if(message.immediate && ready) {
-    // If the OS had to skip a landing, the undelivered note can fly again.
     if(state.note==='away') petLife.arrive(false)
     finishFlight()
   }
@@ -125,19 +123,16 @@ function windowChanged(message) {
   if(visible && state.timer?.status==='running') changeTimer({op:'tick'})
   cancelAnimationFrame(frameToken)
   if(visible && ready) {
-    lastTick=0
+    lastTick=0; nextRead=0
     frameToken=requestAnimationFrame(frame)
-    nextRead=0
   }
 }
-const timerKey='dora-timer-v1'
-let stored
-try { stored=JSON.parse(localStorage.getItem(timerKey)) } catch {}
+
+const stored=readJSON(TIMER_KEY)
 state.plan=plan(stored?.plan)
 petLife.timing(restoreTimer(stored?.timer,Date.now()),false)
-const alarm=$('#alarm')
-const ack=$('#ack')
-let ackTimer
+
+let ackTimer, deadlineTask, notified=false, waitingForSample=false, lastAlarm=''
 function dismissAck() {
   clearTimeout(ackTimer)
   ack.hidden=true
@@ -147,14 +142,13 @@ function acknowledge(kind) {
   if(!visible || state.world?.quiet) return
   petLife.acknowledge(kind)
   ack.dataset.kind=kind
-  ack.querySelector('.thumb').setAttribute('aria-label',translate(language,'赞！'))
-  ack.querySelector('b').textContent=translate(language,'+5 分钟')
+  ackThumb.setAttribute('aria-label',translate(language,'赞！'))
+  ackBadge.textContent=translate(language,'+5 分钟')
   ack.classList.toggle('animated',state.effects)
   ack.hidden=false
   ackTimer=setTimeout(dismissAck,2050)
   if(state.alarmSound) playSound(kind)
 }
-let deadlineTask,notified=false,waitingForSample=false
 function renderUpdateNotice() {
   if(!updateVersion && updateNotice.hidden) return
   const focus=state.timer?.stage==='focus' && state.timer.status==='running'
@@ -162,8 +156,7 @@ function renderUpdateNotice() {
     focus || state.timer?.status==='due' || !ack.hidden || state.mode==='sleep' || state.mode==='drag'
   if(!updateNotice.hidden) {
     const title=translate(language,'更新已下载')+' · v'+updateVersion
-    const status=updateNotice.querySelector('strong')
-    if(status.textContent!==title) status.textContent=title
+    if(noticeStatus.textContent!==title) noticeStatus.textContent=title
   }
 }
 function renderAlarm() {
@@ -172,9 +165,9 @@ function renderAlarm() {
   if(alarm.hidden) return
   const tr=k=>translate(language,k)
   const [text,confirm]=message(state.timer,tr)
-  alarm.querySelector('strong').textContent=text
-  $('#confirm-time').textContent=confirm
-  $('#snooze-time').textContent=tr('5 分钟后提醒')
+  alarmTitle.textContent=text
+  confirmBtn.textContent=confirm
+  snoozeBtn.textContent=tr('5 分钟后提醒')
   alarm.classList.toggle('ring',state.effects)
   if(!notified) {
     notified=true
@@ -182,21 +175,19 @@ function renderAlarm() {
     if(!desktop && state.alarmSound) playSound(alarmSound(state.timer))
   }
 }
-let lastAlarm=''
 function syncAlarm() {
   const timer=state.timer
   const end=timer?.status==='due'?0:timer?.status==='running'?timer.end:null
   const sound=end!=null && state.alarmSound && !waitingForSample && !state.world?.quiet ? alarmSound(timer) : null
   const payload={end,sound,active:!!timer}
-  const key=JSON.stringify(payload)
+  const key=`${end}|${sound}|${payload.active}`
   if(lastAlarm===key) return
   lastAlarm=key
   native('set_alarm',payload).catch(e=>{lastAlarm='';console.warn(e)})
 }
 function schedule() {
-  const timer=state.timer
   clearTimeout(deadlineTask)
-  const end=timer?.status==='running'?timer.end:null
+  const end=state.timer?.status==='running'?state.timer.end:null
   if(end!=null) deadlineTask=setTimeout(()=>changeTimer({op:'tick'}),Math.max(0,end-Date.now()))
   syncAlarm()
   renderAlarm()
@@ -209,10 +200,7 @@ function changeTimer({op,options}) {
     return
   }
   dismissAck()
-  if(timer?.status==='due' || op==='start') {
-    cancelTap()
-    previousTap=null
-  }
+  if(timer?.status==='due' || op==='start') { cancelTap(); previousTap=null }
   if(previous?.status==='due') stopSound('timer')
   if(timer?.status==='due' || op==='start' || op==='confirm' || op==='snooze') foley.cancel()
   if(timer) state.plan=timer.options
@@ -222,10 +210,11 @@ function changeTimer({op,options}) {
   else if(previous?.status==='due' && previous.stage==='reminder' && op==='confirm') acknowledge('praise')
   else if(timer?.status==='running' && timer.stage!=='reminder' && state.alarmSound && !state.world?.quiet &&
           (op==='start' || op==='confirm')) playSound(timer.stage==='focus'?'focus':'rest')
-  try {localStorage.setItem(timerKey,JSON.stringify({plan:state.plan,timer}))} catch {}
+  writeJSON(TIMER_KEY,{plan:state.plan,timer})
   schedule()
   update()
 }
+
 const watch=monitor(applications=>native('computer_state',{applications}),world=>{
   if(world?.quiet && !state.world?.quiet) {stopSound('timer');dismissAck();cancelTap();previousTap=null}
   petLife.observe(world)
@@ -256,59 +245,56 @@ function interactionSound(contact) {
   const take=takes.get(state.scene)
   if(take) {
     foley.start(state,take.id,contact,sceneScore(take,state.recall))
-    // Start the device silently before the first key lands at 0.367 s.
     if(take.id==='Typing' && !state.paused && canPlayAction()) prepareSound()
   } else foley.start(state,__CATALOG__.moves[state.index].id,contact)
 }
-// The two notes fill on the same authored contacts used by the audio.
-// The open third note is legible with the interaction sound switched off.
-const notes=$('#rhythm'), taps=takes.get('TapWait').markers.filter(m=>['tap','land'].includes(m.event))
+
+const taps=takes.get('TapWait').markers.filter(m=>m.event==='tap' || m.event==='land')
 function drawRhythm() {
-  const visible=state.effects && state.scene==='TapWait' && state.elapsed>=taps[0].at
-  if(!visible) {
+  const show=state.effects && state.scene==='TapWait' && state.elapsed>=taps[0].at
+  if(!show) {
     if(!notes.hidden) notes.hidden=true
     return
   }
   notes.hidden=false
-  const filled=String(taps.filter(m=>m.at<=state.elapsed).length)
+  let count=0
+  for(let i=0;i<taps.length;i++) if(taps[i].at<=state.elapsed) count++
+  const filled=String(count)
   if(notes.dataset.filled!==filled) notes.dataset.filled=filled
-  const cue=filled==='2'?state.recall??'':''
+  const cue=count===2?state.recall??'':''
   if(notes.dataset.cue!==cue) notes.dataset.cue=cue
 }
 function effects() {
   const id=state.scene??__CATALOG__.moves[state.index].id
-  const kind=state.mode==='sleep' ? 'sleep' : state.mode==='playing' ?
-    ({Kiss:'heart',Bashful:'heart',Moved:'heart',Wink:'heart',Dance:'note',Whistle:'note',
-      Cheer:'spark',Jump:'spark',Proud:'spark',Spin:'spark'})[id] : null
-  const layer=$('#effects')
-  layer.replaceChildren()
-  if(!kind || !state.effects) return
-  const art={
-    heart:'<path fill="#ff5a70" d="M12 21C-8 9 5-2 12 6 19-2 32 9 12 21Z"/>',
-    spark:'<path fill="#ffbf24" d="M12 1Q13 11 22 12 13 13 12 23 11 13 2 12 11 11 12 1Z"/>',
-    note:'<path fill="#149fef" d="M9 4 21 1v14a4 3.5 0 1 1-3-3V6l-6 1.5V17a4 3.5 0 1 1-3-3Z"/>',
-    sleep:'<path d="M5 5h14L5 19h14" stroke="#3299ea" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+  const kind=state.mode==='sleep' ? 'sleep' : state.mode==='playing' ? EFFECT_KIND[id] : null
+  if(!kind || !state.effects) {
+    if(effectsLayer.childElementCount) effectsLayer.replaceChildren()
+    return
   }
+  const html=EFFECT_ART[kind]
+  const frag=document.createDocumentFragment()
   for(let i=0;i<3;i++) {
     const item=document.createElement('span')
     item.className=kind
-    item.innerHTML='<svg viewBox="0 0 24 24">'+art[kind]+'</svg>'
-    layer.append(item)
+    item.innerHTML=html
+    frag.append(item)
   }
+  effectsLayer.replaceChildren(frag)
 }
+function setAttr(el,key,val) { if(el.dataset[key]!==val) el.dataset[key]=val }
 function update() {
   renderUpdateNotice()
-  pet.dataset.mode=state.mode
-  pet.dataset.action=state.mode==='playing' ? state.scene??__CATALOG__.moves[state.index].id : ''
-  pet.dataset.story=state.story??''
-  pet.dataset.face=String(state.face)
-  pet.dataset.paused=String(state.paused)
+  setAttr(pet,'mode',state.mode)
+  setAttr(pet,'action',state.mode==='playing' ? state.scene??__CATALOG__.moves[state.index].id : '')
+  setAttr(pet,'story',state.story??'')
+  setAttr(pet,'face',String(state.face))
+  setAttr(pet,'paused',String(state.paused))
   if(lastSerial!==state.serial) {
     lastSerial=state.serial
     effects()
   }
   drawRhythm()
-  $('#effects').classList.toggle('paused',state.paused)
+  effectsLayer.classList.toggle('paused',state.paused)
   if(panelOpen) publish(state)
 }
 async function resize(initial=false) {
@@ -320,38 +306,32 @@ async function resize(initial=false) {
     pet.style.width=width+'px'
     pet.style.height=width*1.125+'px'
   }
+  petW=pet.clientWidth; petH=pet.clientHeight
 }
-function savePreferences() {
-  try { localStorage.setItem(key,JSON.stringify(preferences(state))) } catch {}
-}
-function cancelTap() {
-  clearTimeout(clickTimer)
-  pendingReply=null
-}
+const savePreferences=()=>writeJSON(SETTINGS_KEY,preferences(state))
+function cancelTap() { clearTimeout(clickTimer); pendingReply=null }
+
 function action(msg) {
   if(msg.type==='dismissUpdate') {
-    if(msg.value===updateVersion) {
-      updateVersion=null
-      renderUpdateNotice()
-    }
+    if(msg.value===updateVersion) { updateVersion=null; renderUpdateNotice() }
     return
   }
-  if(msg.type==='sync') { publish(state); return }
-  if(msg.type==='timer') { changeTimer(msg.value);return }
+  if(msg.type==='sync') {
+    reportProgress=!!msg.value
+    publish(state)
+    return
+  }
+  if(msg.type==='timer') { changeTimer(msg.value); return }
   if(msg.type==='previewSound') {
-    if(!state.world?.quiet) {
-      foley.cancel()
-      playSound(msg.value)
-    }
+    if(!state.world?.quiet) { foley.cancel(); playSound(msg.value) }
     return
   }
   if(press?.dragging) return
-  showHint('')
-  cancelTap()
+  showHint(''); cancelTap()
   const size=selectedWidth(state), fx=state.effects
   const previous=state.serial, waking=state.mode==='sleep'
   petLife.command(msg)
-  if(state.serial!==previous) interactionSound(waking && ['sleep','pause'].includes(msg.type)?'wake':undefined)
+  if(state.serial!==previous) interactionSound(waking && (msg.type==='sleep' || msg.type==='pause')?'wake':undefined)
   else foley.advance(state)
   stillFrames=0
   if(size!==selectedWidth(state)) resize()
@@ -370,6 +350,7 @@ function action(msg) {
   }
   update()
 }
+
 function frame(now) {
   if(!visible) return
   const dt=lastTick ? Math.max(0,Math.min(.15,(now-lastTick)/1000)) : 0
@@ -379,7 +360,6 @@ function frame(now) {
     if(!flight.current().hidden) frameToken=requestAnimationFrame(frame)
     return
   }
-  const moving=state.mode==='playing' || state.mode==='drag'
   if(desktop) {
     if(lastPointer) {
       if(!press) track(lastPointer.x,lastPointer.y)
@@ -390,11 +370,13 @@ function frame(now) {
   }
   if(!state.paused) {
     seconds+=dt
-    const before=state.serial
-    const readyBefore=state.snackReady, endingBefore=state.ending
+    const {serial,snackReady,ending,snack,canWatch,note}=state
     petLife.tick(dt,panelOpen,press?.reply??pendingReply)
-    if(panelOpen && (readyBefore!==state.snackReady || endingBefore!==state.ending)) publish(state)
-    if(before!==state.serial && (state.sequence || state.scene ||
+    // A story can change the saved parcel or letter in the middle of a clip.
+    // Send those events immediately, even when the playhead is collapsed.
+    if(panelOpen && serial===state.serial && (snackReady!==state.snackReady || ending!==state.ending ||
+       snack!==state.snack || canWatch!==state.canWatch || note!==state.note)) publish(state)
+    if(serial!==state.serial && (state.sequence || state.scene ||
        ['typing','watch','map','show'].includes(state.story))) interactionSound()
     else foley.advance(state)
   }
@@ -406,15 +388,19 @@ function frame(now) {
     view.draw(state,seconds,Math.min(.12,(now-lastPaint)/1000),cadence.aim)
     if(state.scene) drawRhythm()
     lastPaint=now
-    if(lastSerial!==state.serial || (panelOpen && moving && now-lastReport>100)) {
+    if(lastSerial!==state.serial) {
       lastReport=now
       update()
+    } else if(panelOpen && reportProgress && state.mode==='playing' && !state.paused && now-lastReport>100) {
+      lastReport=now
+      publishProgress(state)
     }
   }
   frameToken=requestAnimationFrame(frame)
 }
+
 function track(x,y) {
-  const w=pet.clientWidth, h=pet.clientHeight
+  const w=petW||pet.clientWidth, h=petH||pet.clientHeight
   cadence.move(x,y,w,h,performance.now())
   const hover=x>0 && x<w && y>h*.1 && y<h
   pet.classList.toggle('hover',hover && !press)
@@ -429,8 +415,6 @@ function track(x,y) {
     native('hit_test',{ignore:!hit}).catch(()=>{lastHit=!hit})
   }
 }
-// Ignored windows receive no pointermove. Poll locally so the transparent
-// corners let clicks through and a sleeping pet can still be woken.
 async function poll(now) {
   reading=true
   const before=localMotion
@@ -444,29 +428,25 @@ async function poll(now) {
     lastHit=true
   } finally {reading=false}
 }
-// Only the latest pointer position matters to the OS. A fast mouse can send
-// hundreds of events per second, while the display only shows one per frame.
 async function moveWindow(current) {
   current.moved=false
   current.sending=true
   try {await native('drag_pet',{grab:current.grab,finish:false})}
   finally {current.sending=false}
 }
+
 function wire() {
   $('#notice-later').onclick=()=>{updateVersion=null;renderUpdateNotice()}
   $('#notice-restart').onclick=async ()=>{
     const version=updateVersion
     if(!version) return
-    updateVersion=null
-    renderUpdateNotice()
+    updateVersion=null; renderUpdateNotice()
     try {await pocket(true);await restartUpdate(version)}
     catch {updateVersion=version;renderUpdateNotice()}
   }
-  $('#confirm-time').onclick=()=>changeTimer({op:'confirm'})
-  $('#snooze-time').onclick=()=>changeTimer({op:'snooze'})
+  confirmBtn.onclick=()=>changeTimer({op:'confirm'})
+  snoozeBtn.onclick=()=>changeTimer({op:'snooze'})
   quick.onclick=()=>pocket(!panelOpen)
-  // Some WebKit builds consume the native context menu before a DOM
-  // contextmenu event fires. Accept secondary pointer-down and deduplicate.
   let secondaryAt=-Infinity
   pet.addEventListener('pointerdown',e=>{
     if(e.button!==2 && !(e.button===0 && e.ctrlKey)) return
@@ -481,7 +461,8 @@ function wire() {
     if(!press && performance.now()-secondaryAt>800) pocket(true)
   }
   document.addEventListener('keydown',e=>{
-    if(e.repeat || (e.target.closest?.('button,input,select,#pocket') && e.key!=='Escape')) return
+    // In the preview the panel and its modal dialogs share this document.
+    if(e.repeat || e.target.closest?.('#pocket') || (e.key!=='Escape' && e.target.closest?.('button,input,select'))) return
     if(e.key==='Escape') panelOpen ? pocket(false) : action({type:'stop'})
     else if(e.key==='Enter') pocket(!panelOpen)
     else if(e.key===' ') { e.preventDefault(); action({type:'random'}) }
@@ -489,19 +470,16 @@ function wire() {
   window.addEventListener('pointermove',e=>{
     if(press || !visible || flight.active()) return
     localMotion++
-    if(desktop) {
-      // Inside the native window the newest event beats an older IPC reply.
-      lastPointer={x:e.clientX,y:e.clientY}
-    } else {
+    if(desktop) lastPointer={x:e.clientX,y:e.clientY}
+    else {
       const rect=canvas.getBoundingClientRect()
       track(e.clientX-rect.left,e.clientY-rect.top)
     }
   })
   canvas.onpointerdown=e=>{
-    if(e.button!==0 || e.ctrlKey || press || flight.active() || !view.opaque(e.offsetX,e.offsetY)) return
+    if(e.button!==0 || e.ctrlKey || press || flight.active() || !view.hit(e.offsetX,e.offsetY)) return
     e.preventDefault()
-    showHint('')
-    cancelTap()
+    showHint(''); cancelTap()
     const zone=view.zone(e.offsetX,e.offsetY)
     const side=zone==='hand'?view.handSide(e.offsetX,e.offsetY):undefined
     press={id:e.pointerId,x:e.screenX,y:e.screenY,zone,side,reply:petLife.replyToken(),take:state.scene?state.serial:null,
@@ -552,11 +530,8 @@ function wire() {
       previousTap={x:e.screenX,y:e.screenY,time:now}
       const answer=provisional=>{
         pendingReply=null
-        // A timer or a change of scene can take priority while the second
-        // click is still pending. Do not replay that tap against a new pose.
         if(current.take!=null && current.take!==state.serial) return
-        const waking=state.mode==='sleep'
-        const before=state.serial
+        const waking=state.mode==='sleep', before=state.serial
         const commit=petLife.touch(current.zone,now,current.reply,current.side,provisional)
         if(before===state.serial) return
         if(commit) clickTimer=setTimeout(commit,280)
@@ -564,8 +539,6 @@ function wire() {
         interactionSound(waking?'wake':angry?'angry':current.zone==='snack'?'hand':current.zone)
         update()
       }
-      // A double click during an actual invitation must not save a false
-      // answer. Only hold those decisions, never an ordinary touch.
       if(current.reply!=null || state.story==='peace') {
         pendingReply=current.reply
         clickTimer=setTimeout(()=>answer(false),280)
@@ -574,7 +547,7 @@ function wire() {
   }
   for(const name of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(name,release)
   window.addEventListener('blur',release)
-  window.addEventListener('resize',()=>{ stillFrames=0 })
+  window.addEventListener('resize',()=>{ stillFrames=0; petW=pet.clientWidth; petH=pet.clientHeight })
   canvas.addEventListener('webglcontextlost',e=>{ e.preventDefault(); fail(Error('WebGL context lost')) })
   canvas.addEventListener('webglcontextrestored',()=>location.reload())
 }
@@ -591,31 +564,20 @@ async function start() {
     await import('./panel.js')
   } else {
     const requested=await native('launch_size')
-    if(requested) {
-      state.size=requested
-      savePreferences()
-    }
+    if(requested) { state.size=requested; savePreferences() }
   }
   await resize(true)
   view=await stage(canvas)
   wire()
-  await on('pet-command',action)
-  await on('update-ready',version=>{
-    updateVersion=version
-    renderUpdateNotice()
-  })
-  await on('timer-wake',end=>{
-    if(state.timer?.status==='running' && state.timer.end===end) changeTimer({op:'tick'})
-  })
-  await on('monitor-changed',()=>resize())
-  await on('pocket-visible',open=>{
-    panelOpen=open
-    petLife.rest()
-    showHint('')
-    update()
-  })
-  await on('pet-visibility',requestFlight)
-  await on('pet-visible',windowChanged)
+  await Promise.all([
+    on('pet-command',action),
+    on('update-ready',version=>{ updateVersion=version; renderUpdateNotice() }),
+    on('timer-wake',end=>{ if(state.timer?.status==='running' && state.timer.end===end) changeTimer({op:'tick'}) }),
+    on('monitor-changed',()=>resize()),
+    on('pocket-visible',open=>{ panelOpen=open; petLife.rest(); showHint(''); update() }),
+    on('pet-visibility',requestFlight),
+    on('pet-visible',windowChanged)
+  ])
   petLife.act('Wave')
   view.draw(state,0,0,null)
   update()

@@ -16,6 +16,7 @@ void pet_sample(PetSample *out, int applications);
 int pet_login(int request);
 // Both backends use the same mono signed 16-bit renderer.
 #ifdef __APPLE__
+void pet_cursor(double *x, double *y);
 int pet_writable_volume(const char *path);
 // Calls fill serially until it returns zero. No callback can outlive run.
 typedef int (*PetAudioFill)(void *context, int16_t *samples, uint32_t count);

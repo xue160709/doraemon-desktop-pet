@@ -37,11 +37,29 @@ test('each authored clip plays once and returns to idle',()=>{
   }
 })
 
+test('only user-initiated playback has a stop control, including while paused',()=>{
+  const c=make()
+  c.act('Wave')
+  assert.equal(c.state.manual,false)
+  for(const type of ['random','next','play']) {
+    c.command({type,value:0})
+    c.command({type:'pause'})
+    assert.equal(c.state.manual,true)
+    c.touch('head',0)
+    assert.equal(c.state.manual,false)
+  }
+  c.command({type:'duet'})
+  assert.equal(c.state.manual,true)
+  c.command({type:'stop'})
+  assert.equal(c.state.manual,false)
+})
+
 test('sequence visits all 32 actions in order, pause freezes time, then stops',()=>{
   const c=make()
   c.command({type:'sequence'})
   for(const [index,m] of moves.entries()) {
     assert.equal(c.state.index,index)
+    assert.equal(c.state.manual,true)
     c.command({type:'pause'})
     c.tick(5)
     assert.equal(c.state.elapsed,0)
@@ -49,6 +67,7 @@ test('sequence visits all 32 actions in order, pause freezes time, then stops',(
     c.tick(m.duration)
   }
   assert.equal(c.state.sequence,false)
+  assert.equal(c.state.manual,false)
   assert.equal(c.state.mode,'idle')
 })
 

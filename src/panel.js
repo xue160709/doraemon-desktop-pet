@@ -26,6 +26,7 @@ const paths={
   back:'m14 6-6 6 6 6',
   settings:'M10 3h4l.7 2.3 2.2 1.2 2.3-.6 2 3.5-1.7 1.7v2.1l1.7 1.7-2 3.4-2.3-.6-2.2 1.2-.7 2.2h-4l-.7-2.2-2.2-1.2-2.3.6-2-3.4 1.7-1.7v-2.1L2.8 9.4l2-3.5 2.3.6 2.2-1.2ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   shuffle:'M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2q2 0 4.5-3m5-6Q16 6 18 6h3m-3-3 3 3-3 3',
+  expand:'m6 9 6 6 6-6',
   play:'M7 4 20 12 7 20Z',
   pause:'M7 5h3v14H7ZM15 5h3v14h-3Z',
   next:'M5 5 16 12 5 19ZM19 5v14',
@@ -48,7 +49,7 @@ root.innerHTML=`
     <header>
       <img src="portrait.png" alt="">
       <h1>${t('哆啦 A 梦')}</h1>
-      <button id="check-update" aria-haspopup="dialog" hidden></button>
+      <button id="about" aria-haspopup="dialog" hidden>${t('关于与更新')}</button>
       <button id="clock" title="${t('计时')}" aria-label="${t('计时')}">${icon('clock')}<span></span></button>
       ${button('options',t('桌宠设置'),'settings')}
       ${button('close',t('收起面板'),'close')}
@@ -77,18 +78,29 @@ root.innerHTML=`
         <input id="zoom" type="range" min="480" max="960" step="16" value="640">
         <output for="zoom"></output>
       </div>
-      ${[['autonomous',t('自由活动'),t('空闲时偶尔做个小动作')],['gaze',t('视线跟随'),t('看向鼠标所在的方向')],['sound',t('互动声音'),t('触碰和手动播放动作时发声')],['effects',t('互动特效'),t('显示爱心、音符和星光')]].map(([k,t,d])=>`
-      <div class="setting"><div><strong>${t}</strong><p>${d}</p></div>
-        <button data-setting="${k}" role="switch" aria-label="${t}"></button></div>`).join('')}
+      <div class="toggle-grid">
+        ${[['autonomous',t('自由活动'),t('空闲时偶尔做个小动作')],['gaze',t('视线跟随'),t('看向鼠标所在的方向')],['sound',t('互动声音'),t('触碰和手动播放动作时发声')],['effects',t('互动特效'),t('显示爱心、音符和星光')]].map(([k,label,d])=>`
+        <label class="toggle-card" title="${d}"><strong>${label}</strong>
+          <button data-setting="${k}" role="switch" aria-label="${label}" aria-describedby="help-${k}"></button>
+          <span hidden id="help-${k}">${d}</span></label>`).join('')}
+      </div>
       <div class="more-settings">
         <button id="system-link">${t('开机自启与电脑状态')} <span>›</span></button>
         <button id="story-link">${t('小剧场')} <span>›</span></button>
       </div>
-      <div class="notice">
-        <strong>${t('完全免费')}</strong>
-        <a id="repository" href="${repository}" title="${repository}" target="_blank" rel="noopener noreferrer">${t('GitHub 源码')}${icon('external')}</a>
-        <button id="disclaimer" aria-haspopup="dialog">${t('免责声明')} ›</button>
-      </div>
+      <dialog id="about-dialog" aria-labelledby="about-title">
+        <div class="update-heading">
+          <img src="portrait.png" alt="">
+          <h2 id="about-title">${t('哆啦 A 梦')}</h2>
+          <button id="about-close" aria-label="${t('关闭')}">${icon('close')}</button>
+        </div>
+        <button id="check-update" aria-haspopup="dialog"></button>
+        <div class="notice">
+          <strong>${t('完全免费')}</strong>
+          <a id="repository" href="${repository}" title="${repository}" target="_blank" rel="noopener noreferrer">${t('GitHub 源码')}${icon('external')}</a>
+          <button id="disclaimer" aria-haspopup="dialog">${t('免责声明')} ›</button>
+        </div>
+      </dialog>
       <dialog id="repository-error" aria-labelledby="repository-message">
         <form method="dialog">
           <label id="repository-message" for="repository-url">${t('无法打开浏览器，请复制链接')}</label>
@@ -111,29 +123,42 @@ root.innerHTML=`
     </div>
     <footer>
       <div class="now">
-        <div id="status"><i></i><strong></strong><span></span></div>
+        <button id="playback" aria-expanded="false" aria-controls="controls">${icon('expand')}${t('播放控制')}</button>
+        ${button('stop',t('停止动作'),'stop',t('停止'))}
+        <div class="grow"></div>
         ${button('sleep',t('睡一会儿'),'sleep',t('睡一会儿'))}
       </div>
-      <div class="track"><div></div></div>
-      <div class="transport">
-        ${button('pause',t('播放'),'play')}
-        ${button('next',t('下一个动作'),'next')}
-        ${button('stop',t('停止动作'),'stop')}
-        <div class="grow"></div>
-        ${button('sequence',t('从头连播全部动作'),'sequence',t('连播全部'))}
+      <div id="controls" hidden>
+        <div class="track"><div></div></div>
+        <div class="transport">
+          ${button('pause',t('播放'),'play')}
+          ${button('next',t('下一个动作'),'next')}
+          <div id="status"><i></i><strong></strong><span></span></div>
+          ${button('sequence',t('从头连播全部动作'),'sequence',t('连播全部'))}
+        </div>
       </div>
     </footer>
   </div>`
 document.body.append(root)
 const $=s=>root.querySelector(s)
-const clock=clockPanel($('#clock-page')), system=systemPanel($('#system-page'))
-const story=storyPanel($('#story-page'))
+const clockBtn=$('#clock'), clockSpan=$('#clock span'), cardsEl=$('#cards'), sizesEl=$('#sizes')
+const xlEl=$('#xl'), xlOut=$('#xl output'), settingsEl=$('#settings')
+const statusStrong=$('#status strong'), statusSpan=$('#status span'), trackBar=$('.track div')
+const playback=$('#playback'), controls=$('#controls')
+const pauseBtn=$('#pause'), sleepBtn=$('#sleep'), optionsBtn=$('#options')
+const stopBtn=$('#stop'), seqBtn=$('#sequence'), natBtn=$('#natural')
+const screenEls=Object.fromEntries(['library','settings','clock-page','system-page','story-page'].map(id=>[id,$('#'+id)]))
+const footerEl=$('footer'), headingEl=$('h1'), aboutBtn=$('#about')
+const clock=clockPanel(screenEls['clock-page']), system=systemPanel(screenEls['system-page'])
+const story=storyPanel(screenEls['story-page'])
+const settingButtons=[...root.querySelectorAll('[data-setting]')]
 updatePanel(root,repository)
 let tab='moves', screen='library'
 function clockTick() {
   if(root.hidden) return
   const timer=state.timer
-  $('#clock span').textContent=timer ? timer.status==='due'?t('到点了'):formatTime(remaining(timer,Date.now())):''
+  const text=timer ? timer.status==='due'?t('到点了'):formatTime(remaining(timer,Date.now())):''
+  if(clockSpan.textContent!==text) clockSpan.textContent=text
   clock.draw()
 }
 
@@ -141,7 +166,7 @@ let adjusting=false
 const zoom=$('#zoom')
 function showScale(width) {
   const label=(width/320).toFixed(2).replace(/0$/,'')+t(' 倍')
-  $('#xl output').textContent=label
+  xlOut.textContent=label
   zoom.setAttribute('aria-valuetext',label)
 }
 zoom.oninput=()=>{adjusting=true;showScale(+zoom.value)}
@@ -160,7 +185,7 @@ function rebuild() {
   const entries=isMove ? moves.map(m=>m.label) : faces
   tabButtons.forEach(b=>b.setAttribute('aria-pressed',b.id===tab))
   $('#random').hidden=!isMove
-  $('#natural').hidden=isMove
+  natBtn.hidden=isMove
   $('#groups').replaceChildren(...groups.map((label,i)=>{
     const b=document.createElement('button')
     b.textContent=label
@@ -169,7 +194,7 @@ function rebuild() {
     return b
   }))
   const offset=page[tab]*8
-  $('#cards').replaceChildren(...entries.slice(offset,offset+8).map((label,i)=>{
+  cardsEl.replaceChildren(...entries.slice(offset,offset+8).map((label,i)=>{
     const n=offset+i
     const b=document.createElement('button')
     b.dataset.index=n
@@ -180,63 +205,82 @@ function rebuild() {
   }))
   paint()
 }
-function setButton(selector,label,name,showText=false) {
-  const b=$(selector)
+function setButton(b,label,name,showText=false) {
   if(b.title===label) return
   b.title=label
   b.setAttribute('aria-label',label)
   b.innerHTML=icon(name)+(showText?label:'')
 }
+function setAttr(el,name,value) {
+  if(el.getAttribute(name)!==String(value)) el.setAttribute(name,value)
+}
+function setText(el,value) {
+  if(el.textContent!==value) el.textContent=value
+}
+const modeLabels={idle:t('陪着你'),sleep:t('睡着了'),drag:t('被抱起来了'),loading:t('正在准备…')}
+function paintProgress(current) {
+  const playing=state.mode==='playing'
+  setText(statusSpan,playing ? (state.paused?t('已暂停'):state.elapsed.toFixed(1)+' / '+current.duration.toFixed(1)+' s') :
+    (state.face>=0 && state.mode!=='sleep' ? faces[state.face] : ''))
+  trackBar.style.transform='scaleX('+(playing?Math.min(1,state.elapsed/current.duration):0)+')'
+}
 function paint() {
   const playing=state.mode==='playing', sleep=state.mode==='sleep', paused=state.paused
   const current=takes.get(state.scene)??moves[state.index]
-  story.paint(state)
-  clock.paint(state)
-  system.paint(state)
-  $('#clock').classList.toggle('active',!!state.timer)
-  clockTick()
-  root.dataset.mode=state.mode
-  root.dataset.playing=playing ? current.id : ''
-  for(const b of $('#cards').children) {
-    const selected=tab==='moves' ? playing && !state.scene && +b.dataset.index===state.index : +b.dataset.index===state.face
-    b.setAttribute('aria-pressed',selected)
+  if(screen==='clock-page') clock.paint(state)
+  else if(screen==='story-page') story.paint(state)
+  else if(screen==='system-page') system.paint(state)
+  clockBtn.classList.toggle('active',!!state.timer)
+  if(screen==='library') clockTick()
+  if(root.dataset.mode!==state.mode) root.dataset.mode=state.mode
+  const playId=playing ? current.id : ''
+  if(root.dataset.playing!==playId) root.dataset.playing=playId
+  if(screen==='library') {
+    for(const b of cardsEl.children) {
+      const selected=tab==='moves' ? playing && !state.scene && +b.dataset.index===state.index : +b.dataset.index===state.face
+      setAttr(b,'aria-pressed',selected)
+    }
+    const canStop=playing && !!state.manual
+    if(stopBtn.hidden===canStop) stopBtn.hidden=!canStop
+    if(!controls.hidden) {
+      setText(statusStrong,playing ? current.label : modeLabels[state.mode])
+      paintProgress(current)
+      setAttr(seqBtn,'aria-pressed',state.sequence===true)
+      setButton(seqBtn,state.sequence?t('取消连播'):t('连播全部'),'sequence',true)
+      setButton(pauseBtn,playing && !paused?t('暂停'):sleep?t('叫醒'):t('播放'),playing && !paused?'pause':'play')
+    }
+    setAttr(natBtn,'aria-pressed',state.face===-1)
+    if(natBtn.disabled!==(state.face===-1)) natBtn.disabled=state.face===-1
+    setButton(sleepBtn,sleep?t('叫醒它'):t('睡一会儿'),sleep?'sun':'sleep',true)
+  } else {
+    for(const b of settingButtons) setAttr(b,'aria-checked',state[b.dataset.setting])
+    if(screen==='settings') {
+      for(const b of sizesEl.children) setAttr(b,'aria-pressed',+b.dataset.width===state.size)
+      const extra=state.size===640
+      xlEl.hidden=!extra
+      settingsEl.classList.toggle('extra',extra)
+      if(extra && !adjusting) {
+        const max=state.limit??960
+        zoom.max=Math.max(480,max)
+        zoom.disabled=max<=480
+        zoom.value=Math.min(max,state.xlWidth)
+        showScale(Math.min(max,state.xlWidth))
+      }
+    }
   }
-  for(const b of $('#sizes').children) b.setAttribute('aria-pressed',+b.dataset.width===state.size)
-  const extra=state.size===640
-  $('#xl').hidden=!extra
-  $('#settings').classList.toggle('extra',extra)
-  if(extra && !adjusting) {
-    const max=state.limit??960
-    zoom.max=Math.max(480,max)
-    zoom.disabled=max<=480
-    zoom.value=Math.min(max,state.xlWidth)
-    showScale(Math.min(max,state.xlWidth))
-  }
-  for(const b of root.querySelectorAll('[data-setting]')) b.setAttribute('aria-checked',state[b.dataset.setting])
-  $('#status strong').textContent=playing ? current.label : ({
-    idle:t('陪着你'),sleep:t('睡着了'),drag:t('被抱起来了'),loading:t('正在准备…')
-  })[state.mode]
-  $('#status span').textContent=playing ? (paused?t('已暂停'):state.elapsed.toFixed(1)+' / '+current.duration.toFixed(1)+' s') :
-    (state.face>=0 && !sleep ? faces[state.face] : '')
-  $('.track div').style.transform='scaleX('+(playing?Math.min(1,state.elapsed/current.duration):0)+')'
-  $('#stop').disabled=!playing
-  $('#sequence').setAttribute('aria-pressed',state.sequence===true)
-  setButton('#sequence',state.sequence?t('取消连播'):t('连播全部'),'sequence',true)
-  $('#natural').setAttribute('aria-pressed',state.face===-1)
-  $('#natural').disabled=state.face===-1
-  setButton('#pause',playing && !paused?t('暂停'):sleep?t('叫醒'):t('播放'),playing && !paused?'pause':'play')
-  setButton('#sleep',sleep?t('叫醒它'):t('睡一会儿'),sleep?'sun':'sleep',true)
 }
+function sync() { dispatch('sync',screen==='library' && !controls.hidden) }
 function navigate(next) {
   screen=next
-  for(const id of ['library','settings','clock-page','system-page','story-page']) $('#'+id).hidden=id!==next
-  $('footer').hidden=next!=='library'
-  $('h1').textContent=({library:t('哆啦 A 梦'),settings:t('桌宠设置'),'system-page':t('电脑状态'),'story-page':t('小剧场'),'clock-page':t('计时')})[next]
-  $('#clock').hidden=next!=='library'
-  $('#check-update').hidden=next!=='settings'
-  setButton('#options',next==='library'?t('桌宠设置'):t('返回面板'),next==='library'?'settings':'back')
+  for(const id in screenEls) screenEls[id].hidden=id!==next
+  footerEl.hidden=next!=='library'
+  headingEl.textContent=({library:t('哆啦 A 梦'),settings:t('桌宠设置'),'system-page':t('电脑状态'),'story-page':t('小剧场'),'clock-page':t('计时')})[next]
+  clockBtn.hidden=next!=='library'
+  aboutBtn.hidden=next!=='settings'
+  setButton(optionsBtn,next==='library'?t('桌宠设置'):t('返回面板'),next==='library'?'settings':'back')
   if(next==='system-page') system.refresh()
-  clockTick()
+  if(!controls.hidden) sync()
+  paint()
 }
 function back() {navigate(['story-page','system-page'].includes(screen)?'settings':'library')}
 setInterval(clockTick,1000)
@@ -244,10 +288,16 @@ $('#story-link').onclick=()=>navigate('story-page')
 $('#system-link').onclick=()=>navigate('system-page')
 $('#clock').onclick=()=>navigate('clock-page')
 for(const b of tabButtons) b.onclick=()=>{ tab=b.id; rebuild() }
-for(const b of $('#sizes').children) b.onclick=()=>dispatch('set',{size:+b.dataset.width})
-for(const b of root.querySelectorAll('[data-setting]')) b.onclick=()=>{
+for(const b of sizesEl.children) b.onclick=()=>dispatch('set',{size:+b.dataset.width})
+for(const b of settingButtons) b.onclick=()=>{
   const key=b.dataset.setting
   dispatch('set',key==='sensing' && state.sensing?{sensing:false,applications:false}:{[key]:!state[key]})
+}
+playback.onclick=()=>{
+  controls.hidden=!controls.hidden
+  playback.setAttribute('aria-expanded',!controls.hidden)
+  sync()
+  paint()
 }
 for(const name of ['pause','next','stop','random','sequence','sleep']) $('#'+name).onclick=()=>dispatch(name)
 $('#natural').onclick=()=>dispatch('face',-1)
@@ -259,6 +309,9 @@ $('#home').onclick=()=>{
 }
 $('#quit').onclick=()=>native('quit')
 $('#quit').hidden=!desktop
+const about=$('#about-dialog')
+aboutBtn.onclick=()=>about.showModal()
+$('#about-close').onclick=()=>about.close()
 const repositoryError=$('#repository-error')
 if(desktop) $('#repository').onclick=async event=>{
   event.preventDefault()
@@ -293,6 +346,11 @@ if(sessionStorage.getItem('reopen-settings')){
   navigate('settings')
 }
 rebuild()
+on('pet-progress',({serial,elapsed})=>{
+  if(controls.hidden || screen!=='library' || serial!==state.serial || state.paused || elapsed<=state.elapsed) return
+  state.elapsed=elapsed
+  paintProgress(takes.get(state.scene)??moves[state.index])
+})
 on('pet-state',next=>{
   const follow=next.sequence && (!state.sequence || state.index!==next.index)
   state=next
@@ -300,4 +358,4 @@ on('pet-state',next=>{
     page.moves=Math.floor(state.index/8)
     rebuild()
   } else paint()
-}).then(()=>dispatch('sync'))
+}).then(sync)

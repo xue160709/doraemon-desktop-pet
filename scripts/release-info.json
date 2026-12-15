@@ -1,9 +1,9 @@
 {
   "version": "1.1.0",
   "notes": {
-    "zh": "桌宠会在后台检查并下载新版，验证通过后再询问是否重启。后台失败不打扰，手动更新可在设置里查看进度和重试。新增休息提醒、番茄钟、小剧场和开机自启选项。",
-    "en": "The pet checks for updates and downloads them quietly. It asks before restarting once verification is complete. Check progress or retry in Settings. This release also adds break reminders, a Pomodoro timer, stories and a launch-at-login option.",
-    "ja": "更新の確認とダウンロードをバックグラウンドで行い、検証後に再起動するかお尋ねします。設定で進行状況の確認や再試行ができます。休憩リマインダー、ポモドーロ、小劇場、ログイン時の起動も追加しました。",
-    "ko": "백그라운드에서 조용히 업데이트를 확인하고 받아요. 검증이 끝나면 다시 시작할지 물어봐요. 설정에서 진행 상황을 보거나 다시 시도할 수 있어요. 휴식 알림, 뽀모도로, 극장, 로그인 시 자동 시작도 추가했어요."
+    "zh": "新增小剧场、休息提醒、番茄钟和开机自启。语言在设置首行，手动播放时才显示「停止」，展开「播放控制」可暂停、切换或连播。优化了鼠标响应、灯光和脚下阴影。桌宠会在后台检查并下载更新，验证后再询问是否重启。",
+    "en": "Try interactive stories, break reminders, a Pomodoro timer and launch at login. Language is first in Settings. Stop appears when you start an action. Expand Playback to pause, skip or play all. This version improves pointer response, lighting and shadows. Updates download in the background and ask for a restart after verification.",
+    "ja": "小劇場、休憩リマインダー、ポモドーロ、ログイン時の起動を追加しました。言語は設定の先頭にあります。手動再生時だけ「停止」が表示され、「再生操作」から一時停止、スキップ、連続再生ができます。マウスの反応、光の表現、足元の影も改善しました。更新はバックグラウンドでダウンロードし、検証後に再起動するか確認します。",
+    "ko": "극장, 휴식 알림, 뽀모도로와 로그인 시 자동 시작을 추가했어요. 설정 첫 줄에서 언어를 바꿀 수 있어요. 직접 동작을 재생할 때만 ‘정지’가 나타나고, ‘재생 제어’를 펼치면 일시 정지, 건너뛰기, 모두 재생을 선택할 수 있어요. 마우스 반응과 조명, 발밑 그림자도 개선했어요. 업데이트는 백그라운드에서 내려받고 검증한 뒤 다시 시작할지 물어봐요."
   }
 }

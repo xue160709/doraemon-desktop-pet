@@ -41,7 +41,7 @@ export const expressions=[
   ['无语',{open:0,smile:-.97,width:-.79,blinkL:.53,blinkR:.53,lookX:-.15,lookY:-.2,iris:-.42}],
   ['感动',{open:.4,width:-.18,iris:.98,tears:.67,blush:.57,brow:-.67,lookY:.32}],
   ['安心',{open:0,smile:.52,width:-.23,blinkL:1,blinkR:1,arc:-.5,blush:.22}]
-].map(([label,f])=>[label,{...neutral,...f}])
+].map(([label,f])=>[label,Object.freeze({...neutral,...f})])
 
 export const xAxis=new Vector3(1,0,0)
 const origin=P(0,746,0)
@@ -53,131 +53,136 @@ export function optical(x,y){
   const v=(746-y)/267,h=Math.max(0,1-(x/275.5)**2-v*v)
   return 265*Math.sqrt(h)+82*Math.max(0,v)**4*h+7.7-.00137*(x-62)**2-.00134*(y-590)**2
 }
+const cosTilt=Math.cos(-tilt), sinTilt=Math.sin(-tilt)
 export const eyePoint=(s,x,y)=>P(s*x,y,optical(x,y)+4.1)
-const normalAt=(s,x,y)=>new Vector3(
-  s*(optical(x-.05,y)-optical(x+.05,y))/.1,
-  (optical(x,y+.05)-optical(x,y-.05))/.1,
-  1).applyAxisAngle(xAxis,-tilt).normalize()
+function normalAtInto(s,x,y,out){
+  const nx=s*(optical(x-.05,y)-optical(x+.05,y))*10
+  const ny=(optical(x,y+.05)-optical(x,y-.05))*10
+  // Rotate around X axis by -tilt, then normalize
+  out.set(nx, ny*cosTilt - sinTilt, ny*sinTilt + cosTilt).normalize()
+  return out
+}
 
-// Weights are barycentric within each family. A partly open smile, for
-// instance, passes through an authored speaking mouth at mid aperture.
-export function faceWeights(f,pressure=0){
-  const keys={}
-  const opening=sat(f.open),round=sat(f.round),smile=sat(.5+.5*f.smile)
-  const wide=Math.max(0,2*opening-1)
-  const speech=1-wide-Math.max(0,1-2*opening)
-  keys.Smile=(1-round)*smile*Math.max(0,1-2*opening)
-  keys.Speech=(1-round)*smile*speech
-  keys.Frown=(1-round)*(1-smile)*(1-opening)
-  keys.Protest=(1-round)*(1-smile)*opening
-  keys.Ooh=round*(1-opening)
-  keys.Gasp=round*opening
-  keys.Nod=(1-round)*smile*wide*sat(pressure/41)
-  // All mouth styles interpolate inside the existing lip boundary. Give
-  // every family a closed and open shape so sliders remain usable together.
-  // The asymmetric slit has a very different tongue contour from the
-  // wide-open bind pose. Finish the transition through the speech shape
-  // before opening the jaw completely, including during a deep nod.
+export function faceWeights(f,pressure=0,keys={}){
+  const opening=sat(f.open), round=sat(f.round), smile=sat(.5+.5*f.smile)
+  const wide=Math.max(0,2*opening-1), speech=1-wide-Math.max(0,1-2*opening)
   const style=sat(Math.abs(f.crook))*(1-round)*(1-.77*opening)*(1-smooth(.72,.95,opening))
-  const small=sat(-f.width),large=sat(f.width)
-  const flare=large*(1-round)*opening
-  for(const key in keys)keys[key]*=(1-small-flare)*(1-style)
-  const compact=small*(1-style)
+  const small=sat(-f.width), flare=sat(f.width)*(1-round)*opening
+  const scale=(1-small-flare)*(1-style), compact=small*(1-style), nodScale=smooth(0,30,pressure)
+  keys.Smile=(1-round)*smile*Math.max(0,1-2*opening)*scale
+  keys.Speech=(1-round)*smile*speech*scale
+  keys.Frown=(1-round)*(1-smile)*(1-opening)*scale
+  keys.Protest=(1-round)*(1-smile)*opening*scale
+  keys.Ooh=round*(1-opening)*scale+compact*round*opening
+  keys.Gasp=round*opening*scale
+  keys.Nod=(1-round)*smile*wide*sat(pressure/41)*scale
   keys.Petite=compact*(1-round)*(1-opening)*smile
   keys.Flat=compact*(1-round)*(1-opening)*(1-smile)
   keys.Murmur=compact*(1-round)*opening
   keys.Purse=compact*round*(1-opening)
-  keys.Ooh+=compact*round*opening
   keys.Beam=flare*smile*(1-style)
-  keys.Cry=flare*(1-smile)*(1-style)
-  // The far corner of the crying mouth is lower than the laughing mouth
-  // when bowing with roll. Pull that shape toward its smaller frown as
-  // the collar approaches. No change to the cheeks or head silhouette.
-  const tuck=keys.Cry*smooth(0,30,pressure)*.64
-  keys.Nod+=keys.Cry*smooth(0,30,pressure)*.72
-  keys.Cry-=tuck
-  keys.Protest+=tuck
-  keys.Wry_L=f.crook>0?style:0
-  keys.Wry_R=f.crook<0?style:0
-  keys.Blush=sat(f.blush)
-  keys.Tears=sat(f.tears)
-  for(const side of ['L','R']){
-    const brow=Math.max(-1,Math.min(1,f.brow+(side==='L'?1:-1)*f.bias))
-    const mood=Math.abs(brow)
-    const t=sat(f['blink'+side])
-    const style=Math.abs(f.arc)
-    const full=Math.max(0,2*t-1)
-    const part=2*(t-full)
-    keys['Half_'+side]=part*(1-mood)
-    keys['Blink_'+side]=full*(1-style)
-    keys['Joy_'+side]=full*Math.max(0,f.arc)
-    keys['Rest_'+side]=full*Math.max(0,-f.arc)
-    const pressure=1-full-(1-part-full)*t
-    keys['Glare_'+side]=Math.max(0,brow)*pressure
-    keys['Plead_'+side]=Math.max(0,-brow)*pressure
+  const cry=flare*(1-smile)*(1-style), tuck=cry*nodScale*.64
+  keys.Nod+=cry*nodScale*.72; keys.Cry=cry-tuck; keys.Protest+=tuck
+  keys.Wry_L=f.crook>0?style:0; keys.Wry_R=f.crook<0?style:0
+  keys.Blush=sat(f.blush); keys.Tears=sat(f.tears)
+  const arcPos=Math.max(0,f.arc), arcNeg=Math.max(0,-f.arc), arcAbs=Math.abs(f.arc)
+  for(let s=0;s<2;s++){
+    const L=s===0, brow=Math.max(-1,Math.min(1,f.brow+(L?f.bias:-f.bias))), mood=Math.abs(brow)
+    const t=sat(L?f.blinkL:f.blinkR), full=Math.max(0,2*t-1), part=2*(t-full), p=1-full-(1-part-full)*t
+    const half=part*(1-mood), blink=full*(1-arcAbs), joy=full*arcPos, rest=full*arcNeg
+    const glare=Math.max(0,brow)*p, plead=Math.max(0,-brow)*p
+    if(L){
+      keys.Half_L=half; keys.Blink_L=blink; keys.Joy_L=joy; keys.Rest_L=rest
+      keys.Glare_L=glare; keys.Plead_L=plead
+    } else {
+      keys.Half_R=half; keys.Blink_R=blink; keys.Joy_R=joy; keys.Rest_R=rest
+      keys.Glare_R=glare; keys.Plead_R=plead
+    }
   }
   return keys
 }
 
-const drivers=new WeakMap()
+const drivers=new WeakMap(), PARAM_KEYS=Object.keys(neutral)
 export function faceDriver(model){
   if(drivers.has(model))return drivers.get(model)
   const surfaces=[]
-  model.traverse(mesh=>{
-    if(mesh.isSkinnedMesh&&mesh.name!=='Blue'&&mesh.morphTargetInfluences)
-      surfaces.push([mesh.morphTargetInfluences,Object.entries(mesh.morphTargetDictionary).filter(([name])=>!name.startsWith('Surface_'))])
+  model.traverse(m=>{
+    if(m.isSkinnedMesh&&m.name!=='Blue'&&m.morphTargetInfluences)
+      surfaces.push([m.morphTargetInfluences,Object.entries(m.morphTargetDictionary).filter(([n])=>!n.startsWith('Surface_'))])
   })
-  const apply=solveFace(name=>model.getObjectByName(name),surfaces)
+  const apply=solveFace(n=>model.getObjectByName(n),surfaces)
   drivers.set(model,apply)
   return apply
 }
 
-// Use identical rig math both in the viewport and while writing a custom
-// expression into a clip. The exporter supplies detached bone transforms.
 export function solveFace(boneFor,surfaces){
   const controls=faceNames.map(name=>{
-    const bone=boneFor(name)
-    const {origin,faceKeys={}}=bone.userData
-    return {name,bone,rest:new Vector3(...origin),deltas:Object.entries(faceKeys).map(
-      ([key,delta])=>[key,new Vector3(...delta)])}
+    const bone=boneFor(name), {origin,faceKeys={}}=bone.userData
+    return {isTongue:name==='TongueRoot',bone,rest:new Vector3(...origin),cached:new Vector3(...origin),
+      deltas:Object.entries(faceKeys).map(([k,d])=>[k,new Vector3(...d)])}
   })
-  const eyes=[1,-1].map(s=>({s,bone:boneFor(s===1?'Eye_L':'Eye_R'),n:normalAt(s,eyeX,eyeY)}))
-  let current=neutral,pressure=0
-  function apply(values){
-    const f=current={...neutral,...values},weights=faceWeights(f,pressure)
-    for(const {bone,rest,deltas} of controls){
-      bone.position.copy(rest)
-      for(const [key,delta] of deltas)if(weights[key])bone.position.addScaledVector(delta,weights[key])
-      if(bone.name==='TongueRoot'){
-        // The curled lip almost closes one side of the bowl. Scale the
-        // tongue's travel by the actual mix of lip shapes, not just the
-        // aperture slider. This preserves a full stroke on the open smile.
-        const room=(1-.78*sat(Math.abs(f.crook))*(1-smooth(.72,.95,f.open)))*
-          (1-.66*sat(-f.width))*(f.tongue<0?.67:.92)
+  const eyeZ0=optical(eyeX,eyeY)
+  const eyes=[1,-1].map((s,i)=>({
+    ...controls[i],s,n:normalAtInto(s,eyeX,eyeY,new Vector3()),scale:1,rotation:new Quaternion()
+  }))
+  const flatSurfaces=surfaces.map(([influences,ch])=>({
+    influences,keys:ch.map(([k])=>k),indices:Int32Array.from(ch,([,i])=>i),cached:new Float64Array(ch.length)
+  }))
+  const f={...neutral}, weights={}, tmpNorm=new Vector3()
+  let pressure=0, ready=false, lastFrozen
+  function solve(){
+    faceWeights(f,pressure,weights)
+    for(let i=0;i<controls.length;i++){
+      const {rest,cached,deltas,isTongue}=controls[i]
+      cached.copy(rest)
+      for(let j=0;j<deltas.length;j++){const w=weights[deltas[j][0]];if(w)cached.addScaledVector(deltas[j][1],w)}
+      if(isTongue && f.tongue!==0){
+        const room=(1-.78*sat(Math.abs(f.crook))*(1-smooth(.72,.95,f.open)))*(1-.66*sat(-f.width))*(f.tongue<0?.67:.92)
         const t=f.tongue*px*room*smooth(.05,.58,f.open)*(1-.7*f.round)*(.26+.74*smooth(-.85,.55,f.smile))
-        bone.position.y+=t*9;bone.position.z+=t*5
+        cached.y+=t*9; cached.z+=t*5
       }
     }
-    for(const {s,bone,n} of eyes){
-      const blink=f[s===1?'blinkL':'blinkR']
-      // The two inner corners narrow towards the lower lid. Limit only
-      // diagonal travel there, then retract the dome under a closing lid.
-      // Scale about the optical centre. Large irises have a shorter safe
-      // excursion at the nose; retract the whole dome under a closing lid.
+    for(let i=0;i<2;i++){
+      const e=eyes[i], s=e.s, blink=s===1?f.blinkL:f.blinkR
+      // Retract the dome under a closing eyelid and limit travel near the nose.
       const size=1+(f.iris>0?.34:.47)*f.iris*(1-smooth(.61,.98,blink))
-      bone.scale.setScalar(size)
-      const diagonal=(1-.12*Math.max(0,-s*f.lookX)*Math.max(0,-f.lookY))*
-        (1-Math.max(0,size-1)*Math.max(0,-s*f.lookX)*.82)
-      const x=eyeX+15.2*f.lookX*s*diagonal,y=eyeY-17*f.lookY*diagonal
-      const move=eyePoint(s,x,y).sub(eyePoint(s,eyeX,eyeY))
-      move.z-=3.25*smooth(.54,.97,blink)+Math.max(0,1-size)*4.15
-      move.applyAxisAngle(xAxis,-tilt)
-      bone.position.addScaledVector(move,px)
-      bone.quaternion.setFromUnitVectors(n,normalAt(s,x,y))
+      const diag=(1-.12*Math.max(0,-s*f.lookX)*Math.max(0,-f.lookY))*(1-Math.max(0,size-1)*Math.max(0,-s*f.lookX)*.82)
+      const x=eyeX+15.2*f.lookX*s*diag, y=eyeY-17*f.lookY*diag
+      const my=eyeY-y, mz=optical(x,y)-eyeZ0-3.25*smooth(.54,.97,blink)-Math.max(0,1-size)*4.15
+      e.cached.x+=s*(x-eyeX)*px
+      e.cached.y+=(my*cosTilt-mz*sinTilt)*px
+      e.cached.z+=(my*sinTilt+mz*cosTilt)*px
+      e.scale=size
+      e.rotation.setFromUnitVectors(e.n,normalAtInto(s,x,y,tmpNorm))
     }
-    for(const [influences,channels] of surfaces)
-      for(const [key,index] of channels)influences[index]=weights[key]??0
+    for(let i=0;i<flatSurfaces.length;i++){
+      const {keys,cached}=flatSurfaces[i]
+      for(let j=0;j<keys.length;j++) cached[j]=weights[keys[j]]??0
+    }
   }
-  apply.refresh=value=>{pressure=value;apply(current)}
+  function apply(values=neutral,nextPressure=pressure){
+    let dirty=!ready || nextPressure!==pressure
+    if(values!==lastFrozen){
+      for(let i=0;i<PARAM_KEYS.length;i++){
+        const k=PARAM_KEYS[i], value=values?.[k]??neutral[k]
+        if(f[k]!==value){f[k]=value; dirty=true}
+      }
+      lastFrozen=Object.isFrozen(values)?values:undefined
+    }
+    if(dirty){pressure=nextPressure; solve(); ready=true}
+    // A clip samples the same bones each frame. Always reapply a pinned
+    // expression, even when its parameters and collar pressure are unchanged.
+    for(let i=0;i<controls.length;i++) controls[i].bone.position.copy(controls[i].cached)
+    for(let i=0;i<2;i++){
+      const e=eyes[i]
+      e.bone.scale.setScalar(e.scale)
+      e.bone.quaternion.copy(e.rotation)
+    }
+    for(let i=0;i<flatSurfaces.length;i++){
+      const {influences,indices,cached}=flatSurfaces[i]
+      for(let j=0;j<indices.length;j++) influences[indices[j]]=cached[j]
+    }
+  }
+  apply.refresh=value=>apply(f,value)
   return apply
 }

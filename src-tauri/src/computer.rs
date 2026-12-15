@@ -54,10 +54,12 @@ impl RawSample {
 }
 
 fn category(id: &[u8]) -> Option<&'static str> {
-    let name = std::str::from_utf8(id.split(|&b| b == 0).next()?)
-        .ok()?
-        .to_ascii_lowercase();
-    Some(match name.as_str() {
+    let raw = id.split(|&b| b == 0).next()?;
+    let mut buf = [0u8; 256];
+    let slice = buf.get_mut(..raw.len())?;
+    slice.copy_from_slice(raw);
+    slice.make_ascii_lowercase();
+    Some(match std::str::from_utf8(slice).ok()? {
         "" => return None,
         "@self" => "pet",
         "com.apple.finder" | "explorer.exe" => "files",
@@ -203,9 +205,7 @@ pub fn computer_state(
     sampler: tauri::State<'_, Sampler>,
     applications: bool,
 ) -> Result<Snapshot, String> {
-    if window.label() != "pet" {
-        return Err("Pet only".into());
-    }
+    super::require_pet(&window)?;
     Ok(sampler.sample(RawSample::read(applications), applications))
 }
 

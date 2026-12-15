@@ -144,9 +144,7 @@ pub fn ready(app: AppHandle, animated: Option<bool>) -> Result<()> {
 
 #[tauri::command]
 pub fn visibility_frame(window: WebviewWindow, generation: u32, immediate: bool) -> Result<()> {
-    if window.label() != "pet" {
-        return Err("Pet only".into());
-    }
+    super::require_pet(&window)?;
     commit(window.app_handle(), generation, immediate)
 }
 

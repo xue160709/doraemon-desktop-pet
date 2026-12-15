@@ -6,282 +6,258 @@ import { faceDriver, expressions } from '../assets/rig/face-rig.js'
 import { neckLift } from '../assets/rig/normals.js'
 import { px } from '../assets/rig/geometry.mjs'
 
-const { sin, cos, PI } = Math
+const { sin, PI } = Math
 const { degToRad, clamp, smoothstep, damp } = T.MathUtils
-const { moves,scenes,props } = __CATALOG__
-const height = 1.76
+const { moves, scenes, props } = __CATALOG__
+const HEIGHT = 1.76, SIDE_YAW = { Run: 48, Kick: 36, March: 25, Bow: -21 }
 
-// Sample the baked quaternion, position, scale and morph curves unconditionally.
-// The gaze and expression driver can otherwise leave stale mixer-cached values
-// on the first frame after an override is removed.
-function sampler(model,clip) {
-  const tracks = clip.tracks.map(track=>{
-    const {nodeName,propertyName} = T.PropertyBinding.parseTrackName(track.name)
-    const dst = model.getObjectByName(nodeName)[propertyName]
-    const curve = track.createInterpolant()
-    if(propertyName==='morphTargetInfluences') return time=>{
-      const weights=curve.evaluate(time)
-      for(let i=0;i<weights.length;i++) dst[i]=weights[i]
+// Lazy-compiled sampler avoids building interpolants for unplayed clips.
+function lazySampler(model, clip) {
+  let tracks
+  return time => {
+    tracks ??= clip.tracks.map(track => {
+      const { nodeName, propertyName } = T.PropertyBinding.parseTrackName(track.name)
+      return { dst: model.getObjectByName(nodeName)[propertyName], curve: track.createInterpolant(), isMorph: propertyName === 'morphTargetInfluences' }
+    })
+    for (let i = 0; i < tracks.length; i++) {
+      const { dst, curve, isMorph } = tracks[i], val = curve.evaluate(time)
+      if (isMorph) for (let j = 0; j < val.length; j++) dst[j] = val[j]
+      else dst.fromArray(val)
     }
-    return time=>dst.fromArray(curve.evaluate(time))
-  })
-  return time=>{ for(const write of tracks) write(time) }
+  }
 }
 
-// Save the actual current pose, including partial cross-fades. Interrupting a
-// jump, a held expression or a complete spin always takes the shortest arc.
-function transitions(model) {
-  const bones=[], surfaces=[]
-  model.traverse(node=>{
-    if(node.isBone) bones.push({node,p:new T.Vector3(),q:new T.Quaternion(),s:new T.Vector3()})
-    if(node.morphTargetInfluences) surfaces.push({dst:node.morphTargetInfluences,src:[]})
+function poseSnapshot(model) {
+  const bones = [], surfaces = []
+  model.traverse(n => {
+    if (n.isBone) bones.push({ n, p: new T.Vector3(), q: new T.Quaternion(), s: new T.Vector3() })
+    if (n.morphTargetInfluences) surfaces.push({ dst: n.morphTargetInfluences, src: new Float32Array(n.morphTargetInfluences.length) })
   })
   return {
     save() {
-      for(const {node,p,q,s} of bones) {
-        p.copy(node.position); q.copy(node.quaternion); s.copy(node.scale)
-      }
-      for(const row of surfaces) row.src=row.dst.slice()
+      for (const { n, p, q, s } of bones) { p.copy(n.position); q.copy(n.quaternion); s.copy(n.scale) }
+      for (const { dst, src } of surfaces) src.set(dst)
     },
-    mix(weight) {
-      for(const {node,p,q,s} of bones) {
-        node.position.lerp(p,weight)
-        node.quaternion.slerp(q,weight)
-        node.scale.lerp(s,weight)
-      }
-      for(const {dst,src} of surfaces) {
-        for(let k=0;k<dst.length;k++) dst[k]+=(src[k]-dst[k])*weight
-      }
+    restore() {
+      for (const { n, p, q, s } of bones) { n.position.copy(p); n.quaternion.copy(q); n.scale.copy(s) }
+      for (const { dst, src } of surfaces) for (let k = 0; k < dst.length; k++) dst[k] = src[k]
+    },
+    mix(w) {
+      for (const { n, p, q, s } of bones) { n.position.lerp(p, w); n.quaternion.slerp(q, w); n.scale.lerp(s, w) }
+      for (const { dst, src } of surfaces) for (let k = 0; k < dst.length; k++) dst[k] += (src[k] - dst[k]) * w
     }
   }
 }
 
 export async function stage(canvas) {
-  const response=await fetch('pet.glb')
-  if(!response.ok) throw new Error('无法读取动作模型 '+response.status)
-  const {scene:model,animations}=await new GLTFLoader().parseAsync(await response.arrayBuffer(),'')
-  if(animations.length!==moves.length || animations.some((a,i)=>a.name!==moves[i].id || Math.abs(a.duration-moves[i].duration)>.001)) {
+  const loader = new GLTFLoader()
+  const fetchGlb = async (url, label) => {
+    const res = await fetch(url)
+    if (!res.ok) throw new Error(label + ' ' + res.status)
+    return loader.parseAsync(await res.arrayBuffer(), '')
+  }
+  const loading = Promise.all([
+    fetchGlb('pet.glb', '无法读取动作模型'),
+    Promise.all(scenes.map(r => fetchGlb('story/' + r.file, r.id))),
+    Promise.all(props.map(r => fetchGlb('story/' + r.file, r.id)))
+  ])
+  // Prepare the HDR lighting while the model and clips are in flight.
+  const scene = new T.Scene(), bones = {}
+  const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power' })
+  renderer.setClearColor(0, 0)
+  renderer.debug.onShaderError = (gl, p, vs, fs) => { throw Error(gl.getProgramInfoLog(p) + ' ' + gl.getShaderInfoLog(vs) + ' ' + gl.getShaderInfoLog(fs)) }
+  studioLight(renderer, scene)
+  const [mainGltf, storyGltfs, propGltfs] = await loading
+  const { scene: model, animations } = mainGltf
+  if (animations.length !== moves.length || animations.some((a, i) => a.name !== moves[i].id || Math.abs(a.duration - moves[i].duration) > .001))
     throw new Error('动画与目录不一致')
-  }
-  const scene=new T.Scene(), bones={}
-  const renderer=new T.WebGLRenderer({
-    canvas, alpha:true, antialias:true, preserveDrawingBuffer:true, powerPreference:'low-power'
-  })
-  renderer.setClearColor(0,0)
-  renderer.debug.onShaderError=(gl,program,vs,fs)=>{
-    throw Error(gl.getProgramInfoLog(program)+' '+gl.getShaderInfoLog(vs)+' '+gl.getShaderInfoLog(fs))
-  }
+
   scene.add(model)
-  studioLight(renderer,scene)
-  model.traverse(node=>{
-    if(node.isSkinnedMesh) { node.frustumCulled=false; finish(node) }
-    if(node.isBone) bones[node.name]=node
+  model.traverse(n => {
+    if (n.isSkinnedMesh) { n.frustumCulled = false; finish(n) }
+    if (n.isBone) bones[n.name] = n
   })
-  const gold=model.getObjectByName('Gold').material
-  gold.envMap=scene.environment
-  gold.envMapIntensity=.85
-  const floor=floorSolver(model)
-  const {place,shadow,reflection}=floorLight(scene,model)
-  // Desktop wallpaper is transparent; don't mirror the feet into it.
-  reflection.visible=false
-  for(const spot of shadow.children) if(spot!==reflection) spot.material.color.set(0x172635)
-  const face=faceDriver(model)
-  const spineY=bones.Spine.position.y
-  const camera=new T.OrthographicCamera(-1,1,1,-1,.01,30)
-  const target=new T.Vector3(0,.79,0)
-  const clips=animations.map(a=>sampler(model,a))
-  const takes=new Map()
-  const shape=clip=>clip.tracks.map(t=>t.name+'/'+t.getValueSize()).sort().join('|')
-  const binding=shape(animations[0])
-  async function loadStory(row) {
-    const file=await fetch('story/'+row.file)
-    if(!file.ok) throw Error(row.id+' '+file.status)
-    return new GLTFLoader().parseAsync(await file.arrayBuffer(),'')
-  }
-  await Promise.all(scenes.map(async row=>{
-    // The tiny proxy meshes in each GLB only define morph channels. Never
-    // render them, or add a second character to the transparent window.
-    const {animations:[clip]}=await loadStory(row)
-    if(clip.name!==row.id || Math.abs(clip.duration-row.duration)>.001 || shape(clip)!==binding)
-      throw Error('剧情动作绑定不一致 '+row.id)
-    takes.set(row.id,{move:row,sample:sampler(model,clip)})
+  const gold = model.getObjectByName('Gold').material
+  gold.envMap = scene.environment; gold.envMapIntensity = .85
+
+  const floor = floorSolver(model), { place, shadow } = floorLight(scene, model, { reflect: false })
+  for (const spot of shadow.children) spot.material.color.set(0x172635)
+  const face = faceDriver(model), spineY = bones.Spine.position.y
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, .01, 30), target = new T.Vector3(0, .79, 0)
+  // The contact and light solvers need up-to-date bones before rendering.
+  // Keep the renderer from traversing the same skeleton a second time.
+  scene.matrixWorldAutoUpdate = false
+  scene.updateMatrixWorld(true)
+  const clips = animations.map(a => lazySampler(model, a))
+  const takes = new Map(scenes.map((row, i) => {
+    const clip = storyGltfs[i].animations[0]
+    if (clip.name !== row.id || Math.abs(clip.duration - row.duration) > .001) throw Error('剧情动作绑定不一致 ' + row.id)
+    return [row.id, { move: row, sample: lazySampler(model, clip) }]
   }))
-  const stand=clips.find((_,i)=>moves[i].id==='Wave')
-  const transition=transitions(model)
-  // Only the real props are attached. Their curves and the character use
-  // the exact same playhead, including the last frame while awaiting a tap.
-  const objects=await Promise.all(props.map(async row=>{
-    const {scene:object,animations}=await loadStory(row)
-    object.visible=false
-    bones[row.anchor].add(object)
-    const players=new Map()
-    for(const id of row.clips) {
-      const clip=animations.find(a=>a.name===id)
-      if(!clip || Math.abs(clip.duration-takes.get(id).move.duration)>.001) throw Error('道具时长不一致 '+id)
-      players.set(id,sampler(object,clip))
-    }
-    return {id:row.id,object,players}
-  }))
-  const snack=objects[props.findIndex(p=>p.id==='Dorayaki')]?.object
-  const rotor=objects.find(p=>p.id==='Copter')?.object.getObjectByName('Spin')
-  const ray=new T.Raycaster()
-  let offered=false
-  let width=0, h=0, prevKey, blend=0, yaw=0, gazeX=0, gazeY=0, nextBlink=3.7
-  let eyeX=0,eyeY=0,standing=false
-  const pixel=new Uint8Array(4)
-  const gl=renderer.getContext()
+
+  const restPose = poseSnapshot(model), transition = poseSnapshot(model)
+  clips[moves.findIndex(m => m.id === 'Wave')](0); restPose.save()
+
+  const objects = props.map((row, i) => {
+    const { scene: object, animations: anims } = propGltfs[i]
+    object.visible = false; bones[row.anchor].add(object)
+    const players = new Map(row.clips.map(id => {
+      const clip = anims.find(a => a.name === id)
+      if (!clip || Math.abs(clip.duration - takes.get(id).move.duration) > .001) throw Error('道具时长不一致 ' + id)
+      return [id, lazySampler(object, clip)]
+    }))
+    return { id: row.id, object, players }
+  })
+  const snack = objects[props.findIndex(p => p.id === 'Dorayaki')]?.object
+  const rotor = objects.find(p => p.id === 'Copter')?.object.getObjectByName('Spin')
+  const ray = new T.Raycaster(), rayPt = { x: 0, y: 0 }, pixel = new Uint8Array(4), gl = renderer.getContext()
+  const idleFace = { blinkL: 0, blinkR: 0, arc: .55, open: .105, lookX: 0, lookY: 0, iris: .1 }
+  const fbFace = { blinkL: 0, blinkR: 0, arc: 1, lookX: 0, lookY: 0, iris: .32, open: .09, smile: .82, width: -.29, blush: 0 }
+  const local = new T.Vector3(), projected = { x: 0, y: 0 }
+
+  let offered = false, width = 0, h = 0, prevKey, blend = 0, yaw = 0, gazeX = 0, gazeY = 0
+  let nextBlink = 3.7, eyeX = 0, eyeY = 0, standing = false, hitX = -1, hitY = -1
+
   function resize() {
-    width=canvas.clientWidth
-    h=canvas.clientHeight
-    renderer.setPixelRatio(clamp(window.devicePixelRatio,1.5,2))
-    renderer.setSize(width,h,false)
-    camera.top=height/2
-    camera.bottom=-camera.top
-    camera.right=camera.top*width/h
-    camera.left=-camera.right
-    camera.updateProjectionMatrix()
+    width = canvas.clientWidth; h = canvas.clientHeight
+    renderer.setPixelRatio(clamp(window.devicePixelRatio, 1.5, 2))
+    renderer.setSize(width, h, false)
+    camera.top = HEIGHT / 2; camera.bottom = -camera.top
+    camera.right = camera.top * width / h; camera.left = -camera.right
+    camera.updateProjectionMatrix(); hitX = -1
   }
   resize()
   new ResizeObserver(resize).observe(canvas)
 
-  function draw(state,clock,dt,point,applyRotor) {
-    const playing=state.mode==='playing', asleep=state.mode==='sleep', held=state.mode==='drag'
-    const expression=state.chapter || state.scene ? -1 : state.face>=0 ? state.face : state.storyFace
-    const key=state.serial+'/'+expression
-    if(key!==prevKey) {
-      if(state.scene==='FlyIn' && state.elapsed===0) {
-        blend=yaw=0
-      } else if(prevKey!==undefined) {
-        transition.save()
-        blend=1
-      }
-      prevKey=key
+  function draw(state, clock, dt, point, applyRotor) {
+    const playing = state.mode === 'playing', asleep = state.mode === 'sleep', held = state.mode === 'drag'
+    const expression = state.chapter || state.scene ? -1 : state.face >= 0 ? state.face : state.storyFace
+    const key = state.serial + '/' + expression
+    if (key !== prevKey) {
+      if (state.scene === 'FlyIn' && state.elapsed === 0) blend = yaw = 0
+      else if (prevKey !== undefined) { transition.save(); blend = 1 }
+      prevKey = key
     }
-    const breath=sin(clock*2.05)
-    const follow=state.gaze && !asleep && !held && point
-    const gx=follow ? point.x : 0, gy=follow ? point.y : 0
-    // The pupils lead a smooth, slightly heavier head on direction changes.
-    eyeX=damp(eyeX,gx,15,dt)
-    eyeY=damp(eyeY,gy,15,dt)
-    gazeX=damp(gazeX,gx,8.5,dt)
-    gazeY=damp(gazeY,gy,8.5,dt)
-    const take=takes.get(state.scene)
-    for(const {id,object,players} of objects) {
-      const play=players.get(state.scene)
-      object.visible=!!play
-      if(!play) continue
+    const breath = sin(clock * 2.05), follow = state.gaze && !asleep && !held && point
+    const gx = follow ? point.x : 0, gy = follow ? point.y : 0
+    eyeX = damp(eyeX, gx, 15, dt); eyeY = damp(eyeY, gy, 15, dt)
+    gazeX = damp(gazeX, gx, 8.5, dt); gazeY = damp(gazeY, gy, 8.5, dt)
+
+    const take = state.scene ? takes.get(state.scene) : null
+    for (const { id, object, players } of objects) {
+      const play = state.scene ? players.get(state.scene) : null
+      object.visible = !!play
+      if (!play) continue
       play(state.elapsed)
-      if(id==='Computer') {
-        const d=take.move.duration
-        object.scale.setScalar(smoothstep(state.elapsed,0,.22)*(1-smoothstep(state.elapsed,d-.22,d)))
+      if (id === 'Computer') {
+        const d = take.move.duration
+        object.scale.setScalar(smoothstep(state.elapsed, 0, .22) * (1 - smoothstep(state.elapsed, d - .22, d)))
       }
     }
-    if(applyRotor && rotor) applyRotor(rotor)
-    offered=state.scene==='SnackOffer'
-    const move=take?.move??moves[state.index]
-    bones.Spine.position.y=spineY
-    if(playing) {
-      const sample=take?.sample??clips[state.index]
-      sample(state.elapsed)
-      if(state.feedback && expression<0) {
-        // A smiling nod for an acknowledgment. On a deferral, the eyes
-        // lead a quick glance toward the clock before the first nod.
-        const t=state.elapsed, later=state.feedback==='later'
-        const glance=later?smoothstep(t,0,.27)*(1-smoothstep(t,.46,.84)):0
-        const smile=smoothstep(t,.08,.5)*(1-smoothstep(t,1.8,2.78))
-        const lid=later?1-smoothstep(Math.abs(t-.92),.035,.16):
-          smoothstep(t,.43,.72)*(1-smoothstep(t,1.08,1.47))
-        bones.Head.rotateY(degToRad(7)*glance)
-        face({blinkL:lid,blinkR:lid,arc:1,lookX:.61*glance,lookY:.68*glance,
-          iris:.32,open:.09+(later?.02:.25)*smile,smile:.82,width:-.29,blush:smile*(later?.14:.48)})
-        face.refresh(neckLift(bones.Head.quaternion))
+    if (applyRotor && rotor) applyRotor(rotor)
+    offered = state.scene === 'SnackOffer'
+    const move = take?.move ?? moves[state.index]
+    bones.Spine.position.y = spineY
+
+    if (playing) {
+      (take?.sample ?? clips[state.index])(state.elapsed)
+      if (state.feedback && expression < 0) {
+        const t = state.elapsed, later = state.feedback === 'later'
+        const glance = later ? smoothstep(t, 0, .27) * (1 - smoothstep(t, .46, .84)) : 0
+        const smile = smoothstep(t, .08, .5) * (1 - smoothstep(t, 1.8, 2.78))
+        const lid = later ? 1 - smoothstep(Math.abs(t - .92), .035, .16) : smoothstep(t, .43, .72) * (1 - smoothstep(t, 1.08, 1.47))
+        bones.Head.rotateY(degToRad(7) * glance)
+        Object.assign(fbFace, { blinkL: lid, blinkR: lid, lookX: .61 * glance, lookY: .68 * glance, open: .09 + (later ? .02 : .25) * smile, blush: smile * (later ? .14 : .48) })
+        face(fbFace, neckLift(bones.Head.quaternion))
       }
     } else {
-      stand(0)
-      bones.Spine.rotation.x=degToRad((asleep ? 4 : 0)+breath*.7)
-      bones.Spine.position.y=spineY+.0028*breath
+      restPose.restore()
+      bones.Spine.rotation.x = degToRad((asleep ? 4 : 0) + breath * .7)
+      bones.Spine.position.y = spineY + .0028 * breath
       bones.Head.rotation.set(
-        degToRad(asleep ? 13+breath*1.8 : held ? -6 : -gazeY*5+breath*.85),
-        degToRad(asleep ? -4 : gazeX*9),
-        degToRad(asleep ? -8 : held ? 6*sin(clock*7) : 1.65*sin(clock*1.37)-gazeX*3)
+        degToRad(asleep ? 13 + breath * 1.8 : held ? -6 : -gazeY * 5 + breath * .85),
+        degToRad(asleep ? -4 : gazeX * 9),
+        degToRad(asleep ? -8 : held ? 6 * sin(clock * 7) : 1.65 * sin(clock * 1.37) - gazeX * 3)
       )
-      bones.Bell.rotation.z=degToRad((held?14:2)*sin(clock*(held?10:2)))
-      bones.Tail.rotation.y=degToRad(13*sin(clock*1.76))
-      if(held) {
-        bones.Thigh_L.rotation.x=-.23+.19*sin(clock*9)
-        bones.Thigh_R.rotation.x=-.23-.19*sin(clock*9)
-        bones.Root.position.y+=.054
+      bones.Bell.rotation.z = degToRad((held ? 14 : 2) * sin(clock * (held ? 10 : 2)))
+      bones.Tail.rotation.y = degToRad(13 * sin(clock * 1.76))
+      if (held) {
+        bones.Thigh_L.rotation.x = -.23 + .19 * sin(clock * 9)
+        bones.Thigh_R.rotation.x = -.23 - .19 * sin(clock * 9)
+        bones.Root.position.y += .054
       }
-      if(clock>nextBlink+.14) nextBlink=clock+2.7+Math.random()*3.9
-      const lid=1-smoothstep(Math.abs(clock-nextBlink),.012,.109)
-      face(asleep ? expressions[10][1] : held ? expressions[4][1] : {
-        blinkL:lid,blinkR:lid,arc:.55,open:.105+.025*breath,
-        lookX:.78*eyeX,lookY:.8*eyeY+.04,iris:.1
-      })
+      if (clock > nextBlink + .14) nextBlink = clock + 2.7 + Math.random() * 3.9
+      if (asleep || held) face(expressions[asleep ? 10 : 4][1], 0)
+      else if (expression < 0) {
+        idleFace.blinkL = idleFace.blinkR = 1 - smoothstep(Math.abs(clock - nextBlink), .012, .109)
+        idleFace.open = .105 + .025 * breath; idleFace.lookX = .78 * eyeX; idleFace.lookY = .8 * eyeY + .04
+        face(idleFace, 0)
+      }
     }
-    if(expression>=0 && !asleep && !held) {
-      face(expressions[expression][1])
-      face.refresh(neckLift(bones.Head.quaternion))
-    }
-    if(blend>0) {
-      blend=Math.max(0,blend-dt/.21)
-      transition.mix(smoothstep(blend,0,1))
-    }
-    const side={Run:48,Kick:36,March:25,Bow:-21}
-    const aim=playing ? side[move.id] ?? (move.view[0]+move.view[1])*.14 : 0
-    yaw=damp(yaw,degToRad(aim),7,dt)
-    camera.position.setFromSphericalCoords(6,PI/2-degToRad(4.5),yaw).add(target)
-    camera.lookAt(target)
-    scene.environmentRotation.y=gold.envMapRotation.y=yaw
-    const contact=floor(null)
+    if (expression >= 0 && !asleep && !held) face(expressions[expression][1], neckLift(bones.Head.quaternion))
+    if (blend > 0) { blend = Math.max(0, blend - dt / .21); transition.mix(smoothstep(blend, 0, 1)) }
+    const aim = playing ? SIDE_YAW[move.id] ?? (move.view[0] + move.view[1]) * .14 : 0
+    yaw = damp(yaw, degToRad(aim), 7, dt)
+    camera.position.setFromSphericalCoords(6, PI / 2 - degToRad(4.5), yaw).add(target)
+    camera.lookAt(target); camera.updateMatrixWorld()
+    scene.environmentRotation.y = gold.envMapRotation.y = yaw
+    const contact = floor(null)
     place(contact)
-    const lift=Math.min(contact[0].y,contact[1].y)
-    shadow.children[0].material.opacity=held || lift>.65 ? 0 : .18*Math.exp(-7*lift)
-    trackLights(bones)
-    standing=state.mode==='idle' && blend===0
-    renderer.render(scene,camera)
+    shadow.updateMatrixWorld(true)
+    const lift = Math.min(contact[0].y, contact[1].y)
+    shadow.children[0].material.opacity = held || lift > .65 ? 0 : .18 * Math.exp(-7 * lift)
+    trackLights(bones, camera)
+    standing = state.mode === 'idle' && blend === 0
+    renderer.render(scene, camera)
+    hitX = -1
   }
 
-  function opaque(x,y) {
-    if(x<0||y<0||x>=width||y>=h) return false
-    const u=Math.floor(x*canvas.width/width), v=canvas.height-1-Math.floor(y*canvas.height/h)
-    gl.readPixels(u,v,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
-    return pixel[3]>145
-  }
-  const local=new T.Vector3()
-  function project(bone,x=0,y=0,z=0) {
-    local.set(x*px,y*px,z*px).applyMatrix4(bones[bone].matrixWorld).project(camera)
-    return {x:(local.x+1)*width*.5,y:(1-local.y)*h*.5}
-  }
-  function hit(x,y) {
-    if(standing) {
-      // An inscribed disc is always solid and the far corners are always
-      // clear. Only the silhouette needs a synchronous framebuffer read.
-      const center=project('Head',0,18)
-      const distance=Math.hypot(x-center.x,y-center.y)*height/h
-      if(distance<.32) return true
-      if(y<h*.56 && distance>.5) return false
+  function opaque(x, y) {
+    if (x < 0 || y < 0 || x >= width || y >= h) return false
+    // Adjacent Retina pixels can straddle the silhouette within one CSS pixel.
+    const u = Math.floor(x * canvas.width / width), v = canvas.height - 1 - Math.floor(y * canvas.height / h)
+    if (hitX !== u || hitY !== v) {
+      gl.readPixels(u, v, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+      hitX = u; hitY = v
     }
-    return opaque(x,y)
+    return pixel[3] > 145
   }
-  function zone(x,y) {
-    if(offered && snack?.visible) {
-      ray.setFromCamera({x:2*x/width-1,y:1-2*y/h},camera)
-      if(ray.intersectObject(snack,true).length) return 'snack'
+  function project(bone, x = 0, y = 0, z = 0) {
+    local.set(x * px, y * px, z * px).applyMatrix4(bones[bone].matrixWorld).project(camera)
+    projected.x = (local.x + 1) * width * .5; projected.y = (1 - local.y) * h * .5
+    return projected
+  }
+  function hit(x, y) {
+    if (standing) {
+      const head = project('Head', 0, 18)
+      const d = Math.hypot(x - head.x, y - head.y) * HEIGHT / h
+      if (d < .32) return true
+      if (y < h * .56 && d > .5) return false
+      // Keep the fast solid region above the transparent gap between the shoes.
+      const belly = project('Spine')
+      if (Math.hypot(x - belly.x, y - belly.y) * HEIGHT / h < .19) return true
     }
-    const near=(p,r)=>Math.hypot(x-p.x,y-p.y)<r*h/height
-    if(near(project('Bell',0,-27.5,24),.079)) return 'bell'
-    if(near(project('Head',0,129,268),.073)) return 'nose'
-    for(const side of ['L','R']) {
-      if(near(project('Hand_'+side),.094)) return 'hand'
-      if(near(project('Foot_'+side),.12)) return 'foot'
+    return opaque(x, y)
+  }
+  function zone(x, y) {
+    if (offered && snack?.visible) {
+      rayPt.x = 2 * x / width - 1; rayPt.y = 1 - 2 * y / h
+      ray.setFromCamera(rayPt, camera)
+      if (ray.intersectObject(snack, true).length) return 'snack'
     }
-    if(near(project('Head',0,18),.409)) return 'head'
-    return 'belly'
+    const near = (p, r) => Math.hypot(x - p.x, y - p.y) < r * h / HEIGHT
+    if (near(project('Bell', 0, -27.5, 24), .079)) return 'bell'
+    if (near(project('Head', 0, 129, 268), .073)) return 'nose'
+    for (const side of ['L', 'R']) {
+      if (near(project('Hand_' + side), .094)) return 'hand'
+      if (near(project('Foot_' + side), .12)) return 'foot'
+    }
+    return near(project('Head', 0, 18), .409) ? 'head' : 'belly'
   }
-  function handSide(x,y) {
-    const distance=p=>Math.hypot(p.x-x,p.y-y)
-    return distance(project('Hand_L'))<distance(project('Hand_R'))?'L':'R'
+  function handSide(x, y) {
+    const l = project('Hand_L'), lx = l.x - x, ly = l.y - y
+    const r = project('Hand_R'), rx = r.x - x, ry = r.y - y
+    return lx * lx + ly * ly < rx * rx + ry * ry ? 'L' : 'R'
   }
-  return { draw,opaque,hit,zone,handSide,resize }
+  return { draw, hit, zone, handSide, resize }
 }

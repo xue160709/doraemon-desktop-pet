@@ -46,18 +46,20 @@ export function systemPanel(root) {
   login.onclick=()=>refresh(login.dataset.status!=='on' && login.dataset.status!=='approval')
   const labels={coding:t('编程'),reading:t('文档'),slides:t('演示'),calls:t('通讯'),music:t('音乐'),
     video:t('视频'),browser:t('浏览器'),design:t('设计'),chat:t('聊天'),files:t('文件'),other:t('其他'),pet:t('桌宠')}
+  const appsToggle=$('[data-setting="applications"]'), idleEl=$('#idle'), appCatEl=$('#app-category')
+  const cpuEl=$('#cpu'), batteryEl=$('#battery'), screensEl=$('#screens'), netEl=$('#network'), respEl=$('#response')
   function paint(state) {
     const w=state.world
-    $('[data-setting="applications"]').disabled=!state.sensing
-    $('#idle').textContent=w?.idleSeconds==null?'—':formatTime(w.idleSeconds*1000)
-    $('#app-category').textContent=!state.applications||!state.sensing?t('已关闭'):
+    appsToggle.disabled=!state.sensing
+    idleEl.textContent=w?.idleSeconds==null?'—':formatTime(w.idleSeconds*1000)
+    appCatEl.textContent=!state.applications||!state.sensing?t('已关闭'):
       w?.recentApp?t('刚才')+' · '+labels[w.recentApp]:labels[w?.application]??'—'
-    $('#cpu').textContent=w?.cpu==null?'—':w.cpu+'%'
+    cpuEl.textContent=w?.cpu==null?'—':w.cpu+'%'
     const source=w?.externalPower==null?'':w.externalPower?t('外接电源'):t('电池')
-    $('#battery').textContent=[source,w?.battery==null?'':w.battery+'%'].filter(Boolean).join(' ')||'—'
-    $('#screens').textContent=w?.displays??'—'
-    $('#network').textContent=w?.online==null?'—':w.online?t('在线'):t('离线')
-    $('#response').textContent=!desktop?t('浏览器预览无法读取电脑状态'):
+    batteryEl.textContent=[source,w?.battery==null?'':w.battery+'%'].filter(Boolean).join(' ')||'—'
+    screensEl.textContent=w?.displays??'—'
+    netEl.textContent=w?.online==null?'—':w.online?t('在线'):t('离线')
+    respEl.textContent=!desktop?t('浏览器预览无法读取电脑状态'):
       !state.sensing?t('感知已关闭'):!w?t('等待读数…'):w.quiet?t('免打扰，提醒暂缓显示'):
       w.conserve?t('降低帧率，减少活动'):w.passive||w.work||(state.timer?.stage==='focus' && state.timer.status==='running')?
       t('安静陪伴'):w.resting?t('长时间无操作'):t('正常活动')

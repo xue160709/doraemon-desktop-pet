@@ -6,8 +6,8 @@ mod native_check;
 
 mod alarm;
 mod computer;
-mod visibility;
 mod updates;
+mod visibility;
 
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -240,15 +240,19 @@ fn resize_pet(app: AppHandle, width: u32, initial: bool) -> Result<u32> {
     Ok(limit)
 }
 
-// macOS reports global mouse coordinates in the main display's pixel scale.
-// A window's local origin uses the scale of the screen that currently owns it.
+#[cfg(target_os = "macos")]
+fn cursor(_: &WebviewWindow) -> Result<Point> {
+    extern "C" {
+        fn pet_cursor(x: *mut f64, y: *mut f64);
+    }
+    let mut point = Point { x: 0., y: 0. };
+    // SAFETY: pet_cursor writes both coordinates synchronously and retains no pointers.
+    unsafe { pet_cursor(&mut point.x, &mut point.y) }
+    Ok(point)
+}
+
+#[cfg(not(target_os = "macos"))]
 fn cursor(win: &WebviewWindow) -> Result<Point> {
-    #[cfg(target_os = "macos")]
-    let scale = win
-        .primary_monitor()
-        .map_err(err)?
-        .map_or(1., |m| m.scale_factor());
-    #[cfg(not(target_os = "macos"))]
     let scale = win.scale_factor().map_err(err)?;
     let p = win.cursor_position().map_err(err)?.to_logical::<f64>(scale);
     Ok(Point { x: p.x, y: p.y })
@@ -266,18 +270,20 @@ fn pointer(window: WebviewWindow) -> Result<Point> {
         y: p.y - origin.y,
     })
 }
-#[tauri::command]
-fn hit_test(window: WebviewWindow, ignore: bool) -> Result<()> {
+pub(crate) fn require_pet(window: &WebviewWindow) -> Result<()> {
     if window.label() != "pet" {
         return Err("Pet only".into());
     }
+    Ok(())
+}
+#[tauri::command]
+fn hit_test(window: WebviewWindow, ignore: bool) -> Result<()> {
+    require_pet(&window)?;
     window.set_ignore_cursor_events(ignore).map_err(err)
 }
 #[tauri::command]
 fn drag_pet(window: WebviewWindow, grab: Point, finish: bool) -> Result<()> {
-    if window.label() != "pet" {
-        return Err("Pet only".into());
-    }
+    require_pet(&window)?;
     let (w, h) = size(&window)?;
     let p = cursor(&window)?;
     let mut target = Point {
