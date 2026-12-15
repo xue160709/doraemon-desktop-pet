@@ -4,6 +4,11 @@
 #[path = "../../test/native.rs"]
 mod native_check;
 
+#[cfg(feature = "activity-check")]
+#[path = "../../tests/activity-native.rs"]
+mod activity_check;
+
+mod activity;
 mod alarm;
 mod computer;
 mod updates;
@@ -367,11 +372,19 @@ fn localize_menu(
 }
 
 fn main() {
+    if activity::hook_mode() {
+        return;
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updates::Pending::default())
+        .manage(activity::Activity::default())
         .manage(computer::Sampler::default())
         .invoke_handler(tauri::generate_handler![
+            activity::read_activity,
+            activity::activity_access,
+            activity::open_activity,
+            activity::hooks::activity_hooks,
             alarm::set_alarm,
             alarm::play_sound,
             alarm::stop_sound,
@@ -402,6 +415,8 @@ fn main() {
             visibility::install(app.handle().clone());
             #[cfg(feature = "native-check")]
             native_check::install(app);
+            #[cfg(feature = "activity-check")]
+            activity_check::install(app);
             let item =
                 |id: &str, title: &str| MenuItem::with_id(app, id, title, true, None::<&str>);
             let items = [

@@ -33,7 +33,7 @@ for(const [name,entries] of [['motions',catalog.moves],['faces',catalog.faces]])
     await copyFile(resolve(dir,file),resolve('dist',file))
   }))
 }
-// Story-only takes bind the same body without changing the public 4 × 8 grid.
+// Story takes bind the same body and leave the original 4 × 8 grids in order.
 const pack=JSON.parse(await readFile(resolve(dir,'story/manifest.json'),'utf8'))
 const hash=data=>createHash('sha256').update(data).digest('hex')
 assert.equal(pack.version,1)
@@ -76,6 +76,17 @@ for(const prop of pack.props) {
 }
 catalog.props=pack.props
 catalog.scenes=pack.clips
+const sing=pack.clips.find(s=>s.id==='Sing')
+assert.deepEqual(sing.expressions.map(e=>e.id),['Hum','Lilt','HighNote'])
+assert.equal(sing.markers.filter(m=>m.event==='sing.note').length,13)
+assert.equal(pack.props.find(p=>p.id==='Microphone').anchor,'Hand_R')
+catalog.expressionGroups.push('唱歌')
+for(const {label,at,face} of sing.expressions) {
+  assert.ok(at>=0 && at<sing.duration && Object.values(face).every(Number.isFinite))
+  const file='thumbs/faces-'+catalog.faces.length+'.png'
+  await copyFile(resolve(dir,file),resolve('dist',file))
+  catalog.faces.push(label)
+}
 await cp('assets/story','dist/story',{recursive:true})
 await writeFile('dist/pet.glb',glb)
 await writeFile('dist/catalog.json',JSON.stringify(catalog))

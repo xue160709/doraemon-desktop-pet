@@ -5,7 +5,7 @@ import {studio} from './foley.mjs'
 
 mkdirSync('assets/sounds',{recursive:true})
 const made=new Set()
-const alarms=new Set(['reminder','done','back','finish'])
+const alarms=new Set(['reminder','done','back','finish','aiask','aiapprove'])
 // Two independent reference levels. Keep timer calls easy to locate and
 // leave the frequent responses in the background.
 const db=level=>10**(level/20)
@@ -216,6 +216,24 @@ cue('whistle2',.202,({whistle})=>{
   whistle(0,.225,[957,1098,1038],.41)
   whistle(.26,.3,[956,864,794,688],.51)
 })
+
+// Two soft digital pulses, followed by an upward inflection for questions.
+// The lower, even pair signals a permission request.
+function pulse(s,at,hz,gain,long=false) {
+  const len=long?.27:.13
+  s.glide(at,len,[hz*.987,hz,hz,hz],gain,{env:[0,.94,1,.82,.54,.27,.09,0],partials:[1,.13,.035]})
+  s.strike(at+.004,hz*2,gain*.22,.036,[[1,1,1],[2.01,.16,.5]],.006)
+  s.pluck(at+.002,hz/2,gain*.25,.054)
+}
+cue('aiask',.744,s=>{
+  pulse(s,.015,587.33,.75)
+  pulse(s,.157,739.99,.72)
+  pulse(s,.343,987.77,.88,true)
+},.046)
+cue('aiapprove',.728,s=>{
+  pulse(s,.015,659.26,.84)
+  pulse(s,.237,493.88,.88,true)
+},.046)
 
 // Clockwork. The key, warm wood and a high glass answer recur together,
 // while breaks, the walk back and the end of a set have different rhythms.

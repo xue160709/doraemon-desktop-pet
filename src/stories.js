@@ -26,7 +26,7 @@ export function director(random=Math.random) {
   function queue(thread,name,priority,delay=0,ttl=40) {
     threads.set(thread,{thread,name,priority,index:0,next:clock+delay,expires:clock+delay+ttl})
   }
-  function observe(sample) {
+  function observe(sample,playerMonitored=false) {
     const before=world
     world=sample
     if(!sample) {
@@ -42,10 +42,11 @@ export function director(random=Math.random) {
     } else if(sample.plugged || sample.reconnected || (before?.busy && !sample.busy)) {
       queue('environment','recover',2,2,20)
     }
+    if(playerMonitored && threads.get('interest')?.name==='music') threads.delete('interest')
     if(sample.stable!==lastApp) {
       lastApp=sample.stable
       threads.delete('interest')
-      if(lastApp==='music') queue('interest','music',2,3)
+      if(lastApp==='music' && !playerMonitored) queue('interest','music',2,3)
       if(lastApp==='files') queue('interest','curious',1,4)
     }
     if(!sample.woke && sample.resting && !before?.resting) queue('environment','sleepy',2,2)

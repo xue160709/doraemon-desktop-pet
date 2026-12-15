@@ -77,7 +77,7 @@ try {
     const cvs=$('canvas')
     const atlas=document.createElement('canvas')
     atlas.width=8*152
-    atlas.height=4*186
+    atlas.height=Math.ceil(Math.max(moves.length,faces.length)/8)*186
     const ctx=atlas.getContext('2d',{willReadFrequently:true})
     const check=document.createElement('canvas')
     check.width=96;check.height=108
@@ -131,7 +131,7 @@ try {
   },catalog)
   for(const [tab,result] of Object.entries(matrix)){
     writeFileSync('/tmp/dora-pet-'+tab+'.png',Buffer.from(result.atlas.split(',')[1],'base64'))
-    assert.equal(result.unique,32)
+    assert.equal(result.unique,catalog[tab].length)
     console.log(tab,result.unique,'unique WebGL frames; clean edges')
   }
   await click('#natural')

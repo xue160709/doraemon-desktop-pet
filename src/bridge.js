@@ -25,6 +25,7 @@ function send(target,name,detail) {
   window.dispatchEvent(new CustomEvent(name,{detail}))
 }
 export const dispatch = (type,value) => send('pet','pet-command',{type,value})
+export const showActivity = () => send('panel','show-activity',true)
 export const restartUpdate = version => send('panel','update-restart',version)
 export const publish = state => send('panel','pet-state',{...state})
 export const publishProgress = ({serial,elapsed}) => send('panel','pet-progress',{serial,elapsed})

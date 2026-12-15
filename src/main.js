@@ -2,18 +2,22 @@ import {motionClock} from './cadence.js'
 import {flightDirector} from './flight.js'
 import {playSound,prepareSound,stopSound} from './sounds.js'
 import {sceneScore,soundtrack} from './score.js'
+import {aiChimes,activityMonitor,agents,sources,selectedSources,waiting} from './activity.js'
+import {sourceLabel,activityLabel} from './activity-labels.js'
 import {monitor} from './world.js'
 import {alarmSound,timerStep,restoreTimer,plan} from './timers.js'
 import {message} from './clock-panel.js'
 import {lang,t} from './locale.js'
 import {preference,resolveLanguage,translate} from './i18n.js'
 import {companion,preferences,selectedWidth} from './behavior.js'
-import {desktop,native,on,pocket,publish,publishProgress,readJSON,restartUpdate,writeJSON} from './bridge.js'
+import {desktop,native,on,pocket,publish,showActivity,publishProgress,readJSON,restartUpdate,writeJSON} from './bridge.js'
 import {stage} from './stage.js'
 
 const $=selector=>document.querySelector(selector)
 const pet=$('#pet'), canvas=$('canvas'), hint=$('.hint'), quick=$('#quick')
 const updateNotice=$('#update-notice'), noticeStatus=updateNotice.querySelector('strong')
+const activityNotice=$('#activity-notice')
+const musicMark=$('#now-playing'), wechatMark=$('#wechat-unread')
 const alarm=$('#alarm'), alarmTitle=alarm.querySelector('strong')
 const confirmBtn=$('#confirm-time'), snoozeBtn=$('#snooze-time')
 const ack=$('#ack'), ackThumb=ack.querySelector('.thumb'), ackBadge=ack.querySelector('b')
@@ -45,7 +49,7 @@ function localize(code) {
   quick.setAttribute('aria-label',quick.title)
   $('#notice-later').textContent=tr('稍后再说')
   $('#notice-restart').textContent=tr('立即重启')
-  if(updateVersion) renderUpdateNotice()
+  if(updateVersion || !activityNotice.hidden || !musicMark.hidden || !wechatMark.hidden) renderUpdateNotice()
   $('#error').firstChild.textContent=tr('模型加载失败')
   $('#error button').textContent=tr('重新载入')
   native('localize_menu',{title:document.title,labels:MENU_LABELS.map(tr)})
@@ -102,6 +106,7 @@ function requestFlight(message) {
   if(press && canvas.hasPointerCapture(press.id)) canvas.releasePointerCapture(press.id)
   press=lastPointer=previousTap=null
   cancelTap(); dismissAck(); showHint('')
+  if(!message.visible) petLife.finishSong()
   foley.advance({...state,paused:true})
   stopSound('action')
   lastHit=false
@@ -149,10 +154,98 @@ function acknowledge(kind) {
   ackTimer=setTimeout(dismissAck,2050)
   if(state.alarmSound) playSound(kind)
 }
+const ACTIVITY_KEY='dora-sources-v1'
+const PREVIEW_KEY='dora-question-previews-v1'
+const enabledApps=()=>state.activity?.active??[]
+const needsAttention=item=>waiting(item) && !item.snoozed
+const nextChime=aiChimes()
+let mentioned='',activeSong=null,compactTimer
+let songStopped=false,resumeSongAt=0
+const activity=activityMonitor((enabled,previews)=>native('read_activity',{enabled,previews}),snapshot=>{
+  state.activity=snapshot
+  const song=snapshot.items.find(x=>x.kind==='playing')
+  if(song?.player!==activeSong){
+    if(!state.manual) petLife.finishSong()
+    activeSong=song?.player
+    songStopped=false
+    resumeSongAt=0
+  }
+  if(!ready) return
+  renderUpdateNotice()
+  if(panelOpen) publish(state)
+})
+function renderActivity(){
+  const notice=state.activity?.notice
+  const focus=state.timer?.stage==='focus' && state.timer.status==='running'
+  const blocked=!ready || !visible || waitingForSample || state.world?.quiet || state.world?.passive ||
+    focus || state.timer?.status==='due' || !ack.hidden || state.mode==='sleep' || state.mode==='drag' || flight.active()
+  // A completion or chat bubble can coexist with music. Only actionable
+  // requests, failures and quiet states take the microphone away.
+  const urgent=notice && (waiting(notice) || notice.kind==='failed')
+  if((blocked || urgent) && state.scene==='Sing' && !state.manual) {
+    resumeSongAt=state.elapsed
+    if(state.paused) songStopped=true
+    petLife.finishSong()
+  }
+  activityNotice.hidden=blocked || !notice
+  // Playback is continuous. Keep the indicator independent of idle slots,
+  // input activity and higher-priority bubbles, without interrupting a pose.
+  const unread=state.activity?.items.find(i=>i.source==='wechat' && i.kind==='unread')
+  wechatMark.hidden=blocked || !unread
+  if(!wechatMark.hidden) {
+    const tr=key=>translate(language,key)
+    const label=tr('微信')+' · '+activityLabel(unread,tr)
+    const count=unread.count>99?'99+':unread.count>0?String(unread.count):'•'
+    if(wechatMark.title!==label) {
+      wechatMark.title=label
+      wechatMark.setAttribute('aria-label',label)
+      wechatMark.querySelector('b').textContent=count
+    }
+  }
+  musicMark.hidden=blocked || !activeSong
+  if(!musicMark.hidden) {
+    const tr=key=>translate(language,key)
+    const label=activityLabel({kind:'playing',player:activeSong},tr)
+    musicMark.setAttribute('aria-label',tr('音乐播放')+' · '+label)
+    musicMark.classList.toggle('still',!state.effects || state.paused || !!state.world?.conserve)
+  }
+  if(!notice && mentioned) {
+    mentioned=''
+    clearTimeout(compactTimer)
+    delete activityNotice.dataset.compact
+  }
+  if(blocked) return
+  const chime=nextChime(state.activity?.items??[],state.aiSound && !state.paused)
+  // Use the protected notification channel so the accompanying animation
+  // cannot silence the cue when it starts or changes poses.
+  if(chime) playSound(chime)
+  const free=state.mode==='idle' && !state.paused && !press && !pendingReply && state.autonomous && !state.world?.conserve
+  if(activeSong && free && !songStopped && !urgent) {
+    petLife.act('Sing')
+    state.elapsed=resumeSongAt
+    resumeSongAt=0
+  }
+  if(!notice) return
+  const tr=key=>translate(language,key)
+  const count=state.activity.items.filter(needsAttention).length
+  activityNotice.dataset.kind=notice.kind
+  activityNotice.querySelector('strong').textContent=sourceLabel(notice.source,tr,true)+' · '+activityLabel(notice,tr)
+  $('#activity-view').textContent=count===1 && notice.kind==='question'?tr('去回答'):tr('查看')+(count>1?' ('+count+')':'')
+  $('#activity-later').textContent=waiting(notice)?tr('暂缓 5 分钟'):tr('知道了')
+  const token=notice.key+notice.at
+  if(token===mentioned) return
+  mentioned=token
+  clearTimeout(compactTimer)
+  delete activityNotice.dataset.compact
+  if(waiting(notice)) compactTimer=setTimeout(()=>activityNotice.dataset.compact='true',9000)
+  showHint('')
+  if(free && state.mode==='idle') petLife.act(({question:'Curious',approval:'Wave',unread:'LookAround',failed:'Shrug',finished:'Cheer'})[notice.kind])
+}
 function renderUpdateNotice() {
+  renderActivity()
   if(!updateVersion && updateNotice.hidden) return
   const focus=state.timer?.stage==='focus' && state.timer.status==='running'
-  updateNotice.hidden=!updateVersion || !ready || !visible || waitingForSample || !!state.world?.quiet ||
+  updateNotice.hidden=!activityNotice.hidden || !updateVersion || !ready || !visible || waitingForSample || !!state.world?.quiet ||
     focus || state.timer?.status==='due' || !ack.hidden || state.mode==='sleep' || state.mode==='drag'
   if(!updateNotice.hidden) {
     const title=translate(language,'更新已下载')+' · v'+updateVersion
@@ -312,6 +405,21 @@ const savePreferences=()=>writeJSON(SETTINGS_KEY,preferences(state))
 function cancelTap() { clearTimeout(clickTimer); pendingReply=null }
 
 function action(msg) {
+  if(msg.type==='source' && desktop && sources.includes(msg.value)) {
+    const list=enabledApps(),next=list.includes(msg.value)?list.filter(s=>s!==msg.value):[...list,msg.value]
+    writeJSON(ACTIVITY_KEY,next)
+    const previews=!!state.activity?.previews && next.some(s=>agents.includes(s))
+    if(!previews) writeJSON(PREVIEW_KEY,null)
+    activity.select(next,previews)
+    return
+  }
+  if(msg.type==='questionPreviews' && desktop && enabledApps().some(s=>agents.includes(s))) {
+    const previews=msg.value===true
+    writeJSON(PREVIEW_KEY,previews||null)
+    activity.select(enabledApps(),previews)
+    return
+  }
+  if(msg.type==='clearActivity') {activity.dismiss(msg.value,false);return}
   if(msg.type==='dismissUpdate') {
     if(msg.value===updateVersion) { updateVersion=null; renderUpdateNotice() }
     return
@@ -323,13 +431,22 @@ function action(msg) {
   }
   if(msg.type==='timer') { changeTimer(msg.value); return }
   if(msg.type==='previewSound') {
-    if(!state.world?.quiet) { foley.cancel(); playSound(msg.value) }
+    if(!state.world?.quiet && state.timer?.status!=='due') { foley.cancel(); playSound(msg.value) }
     return
   }
   if(press?.dragging) return
   showHint(''); cancelTap()
   const size=selectedWidth(state), fx=state.effects
   const previous=state.serial, waking=state.mode==='sleep'
+  if(activeSong) {
+    if((msg.type==='stop' && state.scene==='Sing') || (msg.type==='face' && msg.value>=0 && msg.value!==state.face)) {
+      songStopped=true
+      resumeSongAt=0
+    } else if(msg.type==='sing' || msg.type==='face' || (msg.type==='set' && msg.value?.autonomous===true)) {
+      songStopped=false
+      resumeSongAt=0
+    }
+  }
   petLife.command(msg)
   if(state.serial!==previous) interactionSound(waking && (msg.type==='sleep' || msg.type==='pause')?'wake':undefined)
   else foley.advance(state)
@@ -405,11 +522,13 @@ function track(x,y) {
   const hover=x>0 && x<w && y>h*.1 && y<h
   pet.classList.toggle('hover',hover && !press)
   if(press || !desktop) return
-  const notice=alarm.hidden?updateNotice:alarm
+  const notice=!alarm.hidden?alarm:!activityNotice.hidden?activityNotice:updateNotice
   const inQuick=hover && Math.hypot(x-w*.85,y-h*(notice.hidden ? .8 : .44))<quick.offsetWidth/2+1
   const overNotice=!notice.hidden && x>=notice.offsetLeft && x<=notice.offsetLeft+notice.offsetWidth &&
     y>=notice.offsetTop && y<=notice.offsetTop+notice.offsetHeight
-  const hit=inQuick || overNotice || (hover && view.hit(x,y))
+  const overWechat=!wechatMark.hidden && x>=wechatMark.offsetLeft && x<=wechatMark.offsetLeft+wechatMark.offsetWidth &&
+    y>=wechatMark.offsetTop && y<=wechatMark.offsetTop+wechatMark.offsetHeight
+  const hit=inQuick || overNotice || overWechat || (hover && view.hit(x,y))
   if(hit!==lastHit) {
     lastHit=hit
     native('hit_test',{ignore:!hit}).catch(()=>{lastHit=!hit})
@@ -436,6 +555,30 @@ async function moveWindow(current) {
 }
 
 function wire() {
+  const viewActivity=async()=>{await pocket(true);await showActivity()}
+  wechatMark.onclick=async()=>{
+    try {await native('open_activity',{source:'wechat',session:''})}
+    catch {await viewActivity()}
+  }
+  $('#activity-view').onclick=async()=>{
+    const {notice,items}=state.activity
+    if(notice && items.filter(needsAttention).length<=1) {
+      try {
+        await native('open_activity',{source:notice.source,session:notice.session})
+        return
+      } catch { /* A CLI may have no desktop window. Keep the notice. */ }
+    }
+    await viewActivity()
+  }
+  const heading=activityNotice.querySelector('strong')
+  heading.onclick=viewActivity
+  heading.onkeydown=e=>{
+    if(e.key==='Enter'||e.key===' '){e.stopPropagation();e.preventDefault();viewActivity()}
+  }
+  $('#activity-later').onclick=()=>{
+    const item=state.activity?.notice
+    if(item) activity.dismiss(item.key,waiting(item))
+  }
   $('#notice-later').onclick=()=>{updateVersion=null;renderUpdateNotice()}
   $('#notice-restart').onclick=async ()=>{
     const version=updateVersion
@@ -587,6 +730,8 @@ async function start() {
   }
   ready=true
   sense()
+  const selected=selectedSources(readJSON(ACTIVITY_KEY))
+  if(desktop && selected.length) activity.select(selected,readJSON(PREVIEW_KEY)===true)
   schedule()
   pet.dataset.ready='true'
   if(!state.timer && !localStorage.getItem('dora-welcome')) {

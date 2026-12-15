@@ -9,6 +9,7 @@ import { px } from '../assets/rig/geometry.mjs'
 const { sin, PI } = Math
 const { degToRad, clamp, smoothstep, damp } = T.MathUtils
 const { moves, scenes, props } = __CATALOG__
+const facePresets = [...expressions.map(([,params])=>params), ...scenes.find(s=>s.id==='Sing').expressions.map(e=>e.face)]
 const HEIGHT = 1.76, SIDE_YAW = { Run: 48, Kick: 36, March: 25, Bow: -21 }
 
 // Lazy-compiled sampler avoids building interpolants for unplayed clips.
@@ -149,7 +150,9 @@ export async function stage(canvas) {
       object.visible = !!play
       if (!play) continue
       play(state.elapsed)
-      if (id === 'Computer') {
+      if (id === 'Microphone' && !state.manual) {
+        object.scale.setScalar(1)
+      } else if (id === 'Computer' || id === 'Microphone') {
         const d = take.move.duration
         object.scale.setScalar(smoothstep(state.elapsed, 0, .22) * (1 - smoothstep(state.elapsed, d - .22, d)))
       }
@@ -194,7 +197,7 @@ export async function stage(canvas) {
         face(idleFace, 0)
       }
     }
-    if (expression >= 0 && !asleep && !held) face(expressions[expression][1], neckLift(bones.Head.quaternion))
+    if (expression >= 0 && !asleep && !held) face(facePresets[expression], neckLift(bones.Head.quaternion))
     if (blend > 0) { blend = Math.max(0, blend - dt / .21); transition.mix(smoothstep(blend, 0, 1)) }
     const aim = playing ? SIDE_YAW[move.id] ?? (move.view[0] + move.view[1]) * .14 : 0
     yaw = damp(yaw, degToRad(aim), 7, dt)

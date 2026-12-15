@@ -9,13 +9,15 @@
     "dev": "node scripts/build.mjs --serve",
     "build": "node scripts/build.mjs",
     "bundle": "tauri build --bundles app && node scripts/deliver.mjs",
-    "test": "npm run build && node --test test/*.test.mjs",
+    "test": "npm run build && node --test test/*.test.mjs tests/*.test.mjs",
     "test:updates": "npm run build && node test/update-ui.mjs",
     "test:upgrade:mac": "node test/update-macos.mjs",
     "release:prepare": "node scripts/release.mjs prepare",
     "test:ui": "npm run build && node test/browser.mjs",
     "tauri": "tauri",
-    "test:native": "npm run build && TAURI_CONFIG='{\"identifier\":\"com.chinesedora.desktoppet.check\"}' cargo run --manifest-path src-tauri/Cargo.toml --release --locked --features native-check"
+    "test:native": "npm run build && TAURI_CONFIG='{\"identifier\":\"com.chinesedora.desktoppet.check\"}' cargo run --manifest-path src-tauri/Cargo.toml --release --locked --features native-check",
+    "test:activity": "npm run build && node --test tests/activity.test.mjs && node tests/activity-ui.mjs",
+    "test:activity:native": "npm run build && node tests/activity-native.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",

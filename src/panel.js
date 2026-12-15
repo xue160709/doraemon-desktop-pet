@@ -2,6 +2,8 @@ import {updatePanel} from './update-panel.js'
 import {formatTime,remaining} from './timers.js'
 import {clockPanel} from './clock-panel.js'
 import {storyPanel} from './story-panel.js'
+import {activityPanel} from './activity-panel.js'
+import {waiting} from './activity.js'
 import {systemPanel} from './system-panel.js'
 import { dispatch, native, desktop, on, pocket } from './bridge.js'
 import { defaults, widths } from './behavior.js'
@@ -11,7 +13,7 @@ const original=__CATALOG__
 const [labels,faces,motionGroups,expressionGroups]=catalogs[lang]?.map(group=>group.split('|')) ??
   [null,original.faces,original.motionGroups,original.expressionGroups]
 const moves=original.moves.map((move,i)=>({...move,label:labels?.[i]??move.label}))
-const sceneNames={TapWait:t('等你接拍'),PatWait:t('等你摸头'),SulkPeek:t('悄悄回头'),
+const sceneNames={Sing:t('拿麦唱歌'),TapWait:t('等你接拍'),PatWait:t('等你摸头'),SulkPeek:t('悄悄回头'),
   HandRetry:t('伸出右手'),HandRetryL:t('伸出左手'),
   SnackTake:t('掏出点心'),SnackSplit:t('分成两半'),SnackTaste:t('尝一小口'),SnackOffer:t('递给你'),
   SnackGive:t('分给你啦'),SnackRetract:t('轻轻收回'),SnackStow:t('包好留着'),SnackOpen:t('拆开纸包'),
@@ -20,6 +22,7 @@ const sceneNames={TapWait:t('等你接拍'),PatWait:t('等你摸头'),SulkPeek:t
 const takes=new Map(original.scenes.map(row=>[row.id,{...row,label:sceneNames[row.id]??row.label}]))
 const repository='https://github.com/xue160709/doraemon-desktop-pet'
 const paths={
+  mic:'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8',
   clock:'M21 13a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 8v5l3 2M3 5l3-3m12 0 3 3',
   external:'M14 4h6v6M20 4 10 14M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5',
   close:'M6 6l12 12M6 18 18 6',
@@ -59,6 +62,7 @@ root.innerHTML=`
         <button id="moves">${t('动作')} <small>${moves.length}</small></button>
         <button id="faces">${t('表情')} <small>${faces.length}</small></button>
         <div class="grow"></div>
+        ${button('sing',t('拿麦唱歌'),'mic',t('唱歌'))}
         ${button('random',t('随机动作'),'shuffle',t('随机'))}
         ${button('natural',t('跟随动作表情'),'reset',t('跟随动作'))}
       </nav>
@@ -66,6 +70,7 @@ root.innerHTML=`
       <div id="cards"></div>
     </div>
     <div id="clock-page" hidden></div>
+    <div id="activity-page" hidden></div>
     <div id="system-page" hidden></div>
     <div id="story-page" hidden></div>
     <div id="settings" hidden>
@@ -147,9 +152,10 @@ const statusStrong=$('#status strong'), statusSpan=$('#status span'), trackBar=$
 const playback=$('#playback'), controls=$('#controls')
 const pauseBtn=$('#pause'), sleepBtn=$('#sleep'), optionsBtn=$('#options')
 const stopBtn=$('#stop'), seqBtn=$('#sequence'), natBtn=$('#natural')
-const screenEls=Object.fromEntries(['library','settings','clock-page','system-page','story-page'].map(id=>[id,$('#'+id)]))
+const screenEls=Object.fromEntries(['library','settings','clock-page','system-page','activity-page','story-page'].map(id=>[id,$('#'+id)]))
 const footerEl=$('footer'), headingEl=$('h1'), aboutBtn=$('#about')
 const clock=clockPanel(screenEls['clock-page']), system=systemPanel(screenEls['system-page'])
+const activity=activityPanel(screenEls['activity-page'])
 const story=storyPanel(screenEls['story-page'])
 const settingButtons=[...root.querySelectorAll('[data-setting]')]
 updatePanel(root,repository)
@@ -184,7 +190,7 @@ function rebuild() {
   const groups=isMove ? motionGroups : expressionGroups
   const entries=isMove ? moves.map(m=>m.label) : faces
   tabButtons.forEach(b=>b.setAttribute('aria-pressed',b.id===tab))
-  $('#random').hidden=!isMove
+  $('#sing').hidden=$('#random').hidden=!isMove
   natBtn.hidden=isMove
   $('#groups').replaceChildren(...groups.map((label,i)=>{
     const b=document.createElement('button')
@@ -229,7 +235,10 @@ function paint() {
   const current=takes.get(state.scene)??moves[state.index]
   if(screen==='clock-page') clock.paint(state)
   else if(screen==='story-page') story.paint(state)
-  else if(screen==='system-page') system.paint(state)
+  else if(screen==='system-page') {
+    system.paint(state)
+    setText($('#activity-link b'),state.activity?.items.filter(waiting).length||'')
+  } else if(screen==='activity-page') activity.paint(state)
   clockBtn.classList.toggle('active',!!state.timer)
   if(screen==='library') clockTick()
   if(root.dataset.mode!==state.mode) root.dataset.mode=state.mode
@@ -240,7 +249,7 @@ function paint() {
       const selected=tab==='moves' ? playing && !state.scene && +b.dataset.index===state.index : +b.dataset.index===state.face
       setAttr(b,'aria-pressed',selected)
     }
-    const canStop=playing && !!state.manual
+    const canStop=playing && (!!state.manual || state.scene==='Sing')
     if(stopBtn.hidden===canStop) stopBtn.hidden=!canStop
     if(!controls.hidden) {
       setText(statusStrong,playing ? current.label : modeLabels[state.mode])
@@ -274,17 +283,20 @@ function navigate(next) {
   screen=next
   for(const id in screenEls) screenEls[id].hidden=id!==next
   footerEl.hidden=next!=='library'
-  headingEl.textContent=({library:t('哆啦 A 梦'),settings:t('桌宠设置'),'system-page':t('电脑状态'),'story-page':t('小剧场'),'clock-page':t('计时')})[next]
+  headingEl.textContent=({library:t('哆啦 A 梦'),settings:t('桌宠设置'),'system-page':t('电脑状态'),'activity-page':t('应用提醒'),'story-page':t('小剧场'),'clock-page':t('计时')})[next]
   clockBtn.hidden=next!=='library'
   aboutBtn.hidden=next!=='settings'
   setButton(optionsBtn,next==='library'?t('桌宠设置'):t('返回面板'),next==='library'?'settings':'back')
   if(next==='system-page') system.refresh()
+  if(next==='activity-page') activity.open(state)
   if(!controls.hidden) sync()
   paint()
 }
-function back() {navigate(['story-page','system-page'].includes(screen)?'settings':'library')}
+function back() {navigate(screen==='activity-page'?'system-page':['story-page','system-page'].includes(screen)?'settings':'library')}
 setInterval(clockTick,1000)
 $('#story-link').onclick=()=>navigate('story-page')
+$('#activity-link').onclick=()=>navigate('activity-page')
+on('show-activity',()=>navigate('activity-page'))
 $('#system-link').onclick=()=>navigate('system-page')
 $('#clock').onclick=()=>navigate('clock-page')
 for(const b of tabButtons) b.onclick=()=>{ tab=b.id; rebuild() }
@@ -299,7 +311,7 @@ playback.onclick=()=>{
   sync()
   paint()
 }
-for(const name of ['pause','next','stop','random','sequence','sleep']) $('#'+name).onclick=()=>dispatch(name)
+for(const name of ['pause','next','stop','random','sequence','sleep','sing']) $('#'+name).onclick=()=>dispatch(name)
 $('#natural').onclick=()=>dispatch('face',-1)
 $('#options').onclick=()=>screen==='library'?navigate('settings'):back()
 $('#close').onclick=()=>{ navigate('library'); pocket(false) }
@@ -347,7 +359,8 @@ if(sessionStorage.getItem('reopen-settings')){
 }
 rebuild()
 on('pet-progress',({serial,elapsed})=>{
-  if(controls.hidden || screen!=='library' || serial!==state.serial || state.paused || elapsed<=state.elapsed) return
+  if(controls.hidden || screen!=='library' || serial!==state.serial || state.paused) return
+  if(elapsed<=state.elapsed && !(state.scene==='Sing' && !state.manual)) return
   state.elapsed=elapsed
   paintProgress(takes.get(state.scene)??moves[state.index])
 })

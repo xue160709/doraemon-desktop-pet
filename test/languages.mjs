@@ -86,7 +86,7 @@ try {
     })
     for(const tab of ['moves','faces']){
       await page.click('#'+tab)
-      for(let i=0;i<4;i++){
+      for(let i=0;i<await page.locator('#groups button').count();i++){
         await page.locator('#groups button').nth(i).click()
         const overflow=await page.locator('#cards button').evaluateAll(bs=>bs.filter(b=>b.scrollWidth>b.clientWidth+1).map(b=>b.innerText))
         assert.deepEqual(overflow,[])

@@ -24,7 +24,8 @@ test('each authored clip plays once and returns to idle',()=>{
   const raw=readFileSync('dist/pet.glb')
   const doc=JSON.parse(raw.toString('utf8',20,20+raw.readUInt32LE(12)))
   assert.equal(moves.length,32)
-  assert.equal(faces.length,32)
+  assert.equal(faces.length,35)
+  assert.deepEqual(faces.slice(32),['轻声哼唱','跟拍唱','闭眼高音'])
   assert.deepEqual(doc.animations.map(m=>m.name),moves.map(m=>m.id))
   const c=make()
   for(const [i,m] of moves.entries()) {

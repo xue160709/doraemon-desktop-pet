@@ -38,7 +38,7 @@ fn sample(name: &str) -> Option<&'static [u8]> {
         "babble", "nod", "cheer", "huff", "yawn", "snore", "sigh", "whistle", "whistle2", "back",
         "done", "finish", "focus", "later", "reminder", "rest", "praise", "rustle", "split",
         "bite", "gulp", "fold", "stamp", "pencil", "keyleft", "keyright", "enter", "takeoff",
-        "approach",
+        "approach", "aiask", "aiapprove",
     )
 }
 

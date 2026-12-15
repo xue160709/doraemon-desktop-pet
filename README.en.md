@@ -18,11 +18,13 @@ https://github.com/user-attachments/assets/38999832-fb8d-42ce-a243-b743d2cdabca
 
 Right-click Doraemon or use the hover button to open the panel. Select the gear → **Language** to choose English, 简体中文, 日本語, 한국어 or the system default. Unsupported system languages fall back to English. Select **About & updates → GitHub source** to open this repository in your default browser.
 
-| 32 actions × 32 faces | XL · Up to 3× the L size |
+| 32 standard actions · 35 faces | XL · Up to 3× the L size |
 | :---: | :---: |
 | [![Dance selected with the Stop button visible](previews/guide/actions-en.webp)](previews/guide/actions-en.webp) | [![XL scale slider and four settings switches](previews/guide/settings-en.webp)](previews/guide/settings-en.webp) |
 
 Try **Actions → Dance**, then switch to **Faces** and choose **Wink**. For a closer look, open the gear, choose **XL** and release the slider to apply the size. Doraemon remembers your last XL setting. The screenshots show the browser preview. On the desktop, clicks pass through the transparent area.
+
+Choose **Actions → Sing** for an eight-second microphone performance or **Faces → Singing** for three expressions. With music alerts and autonomous actions enabled, the pet sings continuously during playback and resumes after important alerts. The animation adds no backing track and needs no microphone access.
 
 [Actions](previews/动作总览.png) · [Expressions](previews/表情总览.png) · [Transparent window](previews/透明窗口.png)
 
@@ -69,6 +71,8 @@ Start with **25 minutes of focus** and a **5-minute break**. The fourth round en
 A thumbs-up acknowledges a break reminder. Snoozing shows a clock and adds five minutes. Interaction sounds and timer sounds have separate switches.
 
 Under Settings, open **Start at login & computer activity**. Login launch and app classification are off by default. Basic sensing is on and adjusts idle stories to input activity, load and power. App classification can defer alerts during full screen. Processing stays on this device. No typed content, screenshots, window titles or app history are saved.
+
+Under **Start at login & computer activity → App alerts → Choose apps**, opt into Codex, Claude Code, Antigravity, DeepSeek Harness, WeChat, Feishu / Lark or music playback. Questions stay visible until resolved and can be snoozed for five minutes. Chat alerts use Dock badges, WeChat menu bar counts or taskbar flashes. See the [setup and compatibility notes in Chinese](docs/activity.md).
 
 ## Download and install
 

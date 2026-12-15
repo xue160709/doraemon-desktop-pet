@@ -12,6 +12,14 @@
     <div class="hint" hidden role="status"></div>
     <canvas aria-label="点击角色互动，双击跳跃，拖动移动，右键打开动作面板" tabindex="0"></canvas>
     <div id="effects" aria-hidden="true"></div>
+    <button id="wechat-unread" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C5.9 3 1 6.9 1 12c0 2.8 1.5 5.3 4.1 7L4 22l4.7-1.6c1 .3 2.1.4 3.3.4 6.1 0 11-3.9 11-8.8S18.1 3 12 3Z"/><g fill="white"><circle cx="8" cy="11" r="1.45"/><circle cx="16" cy="11" r="1.45"/></g></svg>
+      <b></b>
+    </button>
+    <div id="now-playing" role="img" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 4 21 1v14a4 3.5 0 1 1-3-3V6l-6 1.5V17a4 3.5 0 1 1-3-3Z"/></svg>
+      <i></i><i></i><i></i><i></i>
+    </div>
     <div id="ack" hidden role="status" aria-live="polite">
       <svg class="thumb" viewBox="0 0 86 80" role="img">
         <defs>
@@ -57,6 +65,10 @@
     <div id="alarm" hidden>
       <strong role="status"></strong>
       <div><button id="confirm-time"></button><button id="snooze-time"></button></div>
+    </div>
+    <div id="activity-notice" role="status" hidden>
+      <strong role="button" tabindex="0"></strong>
+      <div><button id="activity-later"></button><button id="activity-view"></button></div>
     </div>
     <div id="update-notice" hidden>
       <strong role="status"></strong>

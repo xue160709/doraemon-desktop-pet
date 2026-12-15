@@ -45,11 +45,17 @@ node scripts/release.mjs files
 
 ### 从 Mac 交叉编译 Windows 时的补充检查
 
-正式工作流在 Windows 上使用 MSVC，静态链接 WebView2 加载器。若在 Mac 上用 LLVM-MinGW 和 NSIS 交叉构建，`x86_64-pc-windows-gnullvm` 版本需要动态加载器。生成可执行文件后，按下列命令把加载器放在 EXE 旁，再从安装包中解出两个文件核对。交叉打包不能代替 Windows 安装测试。
+正式工作流在 Windows 上使用 MSVC，静态链接 WebView2 加载器。若在 Mac 上用 LLVM-MinGW 和 NSIS 交叉构建，`x86_64-pc-windows-gnullvm` 版本需要动态加载器。检查 EXE 的导入表。若列出 `libunwind.dll`，还需把同一工具链的 x64 运行库和 LLVM 许可一起放入安装包。以下示例中 `LLVM_MINGW` 指向工具链根目录，适用于同时依赖两个动态库的构建。
 
 ```sh
-npm run tauri -- bundle --target x86_64-pc-windows-gnullvm --config '{"bundle":{"resources":{"target/x86_64-pc-windows-gnullvm/release/WebView2Loader.dll":"WebView2Loader.dll"}}}'
+win=src-tauri/target/x86_64-pc-windows-gnullvm/release
+x86_64-w64-mingw32-objdump -p "$win/dora-pet.exe" | grep 'DLL Name'
+cp "$LLVM_MINGW/x86_64-w64-mingw32/bin/libunwind.dll" "$win/"
+cp "$LLVM_MINGW/LICENSE.TXT" "$win/LLVM-LICENSE.txt"
+npm run tauri -- bundle --target x86_64-pc-windows-gnullvm --config '{"bundle":{"resources":{"target/x86_64-pc-windows-gnullvm/release/WebView2Loader.dll":"WebView2Loader.dll","target/x86_64-pc-windows-gnullvm/release/libunwind.dll":"libunwind.dll","target/x86_64-pc-windows-gnullvm/release/LLVM-LICENSE.txt":"LLVM-LICENSE.txt"}}}'
 ```
+
+解出安装包，核对 EXE、运行库和许可文件。Tauri 会把可执行文件中的 `__TAURI_BUNDLE_TYPE_VAR_UNK` 改成 `__TAURI_BUNDLE_TYPE_VAR_NSS`，应确认其余字节与构建产物一致。交叉打包不能代替 Windows 安装测试。
 
 ## 验证
 

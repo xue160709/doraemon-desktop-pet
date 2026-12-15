@@ -1557,6 +1557,224 @@
       "bytes": 167600,
       "sha256": "f89d91502ca79bf805d6a9c808d9ee585cecf81e13bbee0f5ac5de993ef3b75a",
       "loop": false
+    },
+    {
+      "id": "Sing",
+      "label": "拿麦唱歌",
+      "story": [
+        "05"
+      ],
+      "props": [
+        "Microphone"
+      ],
+      "view": [
+        0,
+        0,
+        4.5
+      ],
+      "loop": true,
+      "duration": 8,
+      "bpm": 120,
+      "expressions": [
+        {
+          "id": "Hum",
+          "label": "轻声哼唱",
+          "at": 1.1333333333333333,
+          "face": {
+            "lookX": 0.23030560189938398,
+            "lookY": 0.23484375,
+            "iris": 0.43765625,
+            "blinkL": 0,
+            "blinkR": 0,
+            "brow": 0,
+            "bias": 0,
+            "arc": 1,
+            "open": 0.3242989380848337,
+            "smile": 0.97,
+            "round": 0.97,
+            "tongue": 0.08852276685160447,
+            "width": -0.27,
+            "crook": 0,
+            "blush": 0.25660838895631066,
+            "tears": 0
+          }
+        },
+        {
+          "id": "Lilt",
+          "label": "跟拍唱",
+          "at": 2.1333333333333333,
+          "face": {
+            "lookX": 0.20999999999999996,
+            "lookY": 0.16,
+            "iris": 0.28,
+            "blinkL": 0,
+            "blinkR": 0,
+            "brow": 0,
+            "bias": 0,
+            "arc": 1,
+            "open": 0.6584251167176927,
+            "smile": 0.97,
+            "round": 0.1,
+            "tongue": 0.3543695871442293,
+            "width": 0.13,
+            "crook": 0,
+            "blush": 0.24,
+            "tears": 0
+          }
+        },
+        {
+          "id": "HighNote",
+          "label": "闭眼高音",
+          "at": 5.866666666666666,
+          "face": {
+            "lookX": 0,
+            "lookY": 0.37657003111758475,
+            "iris": 0.47,
+            "blinkL": 1,
+            "blinkR": 1,
+            "brow": 0,
+            "bias": 0,
+            "arc": 1,
+            "open": 0.9819049577586206,
+            "smile": 0.97,
+            "round": 0.26,
+            "tongue": 0.46289151298865067,
+            "width": 0.36,
+            "crook": 0,
+            "blush": 0.5759185431985294,
+            "tears": 0
+          }
+        }
+      ],
+      "markers": [
+        {
+          "at": 0.16666666666666666,
+          "event": "mic.raise",
+          "node": "Hand_R"
+        },
+        {
+          "at": 0.7333333333333333,
+          "event": "breath",
+          "phrase": 1
+        },
+        {
+          "at": 1,
+          "event": "sing.note",
+          "midi": 64,
+          "vowel": "lu",
+          "duration": 0.4
+        },
+        {
+          "at": 1.5,
+          "event": "sing.note",
+          "midi": 67,
+          "vowel": "la",
+          "duration": 0.2
+        },
+        {
+          "at": 1.7666666666666666,
+          "event": "sing.note",
+          "midi": 69,
+          "vowel": "li",
+          "duration": 0.2
+        },
+        {
+          "at": 2,
+          "event": "sing.note",
+          "midi": 67,
+          "vowel": "la",
+          "duration": 0.4
+        },
+        {
+          "at": 2.5,
+          "event": "sing.note",
+          "midi": 62,
+          "vowel": "lu",
+          "duration": 0.36666666666666664
+        },
+        {
+          "at": 2.933333333333333,
+          "event": "sing.note",
+          "midi": 64,
+          "vowel": "li",
+          "duration": 0.5333333333333333
+        },
+        {
+          "at": 3.6,
+          "event": "breath",
+          "phrase": 2
+        },
+        {
+          "at": 4,
+          "event": "sing.note",
+          "midi": 65,
+          "vowel": "la",
+          "duration": 0.4
+        },
+        {
+          "at": 4.5,
+          "event": "sing.note",
+          "midi": 69,
+          "vowel": "li",
+          "duration": 0.2
+        },
+        {
+          "at": 4.766666666666667,
+          "event": "sing.note",
+          "midi": 71,
+          "vowel": "lu",
+          "duration": 0.2
+        },
+        {
+          "at": 5,
+          "event": "sing.note",
+          "midi": 67,
+          "vowel": "la",
+          "duration": 0.4
+        },
+        {
+          "at": 5.5,
+          "event": "sing.high"
+        },
+        {
+          "at": 5.5,
+          "event": "sing.note",
+          "midi": 72,
+          "vowel": "ah",
+          "duration": 0.8333333333333334
+        },
+        {
+          "at": 6.433333333333334,
+          "event": "sing.note",
+          "midi": 69,
+          "vowel": "lu",
+          "duration": 0.2
+        },
+        {
+          "at": 6.7,
+          "event": "sing.note",
+          "midi": 67,
+          "vowel": "la",
+          "duration": 0.4
+        },
+        {
+          "at": 7.1,
+          "event": "sing.end"
+        },
+        {
+          "at": 7.2,
+          "event": "mic.lower",
+          "node": "Hand_R"
+        },
+        {
+          "at": 7.966666666666667,
+          "event": "settled"
+        }
+      ],
+      "file": "clips/Sing.glb",
+      "posterAt": 5.866666666666666,
+      "bytes": 246952,
+      "sha256": "a2b0ccca4fc8bb75813ebe95f741824df345c693c4f0b8750c39f79dedab0433"
     }
   ],
   "props": [
@@ -1747,6 +1965,35 @@
       ],
       "sha256": "06503316ddb35190e342f45d5a5232af99324d0534b464f6a1ced081c6a4e7f5",
       "bytes": 440564
+    },
+    {
+      "id": "Microphone",
+      "label": "舞台麦克风",
+      "file": "props/Microphone.glb",
+      "anchor": "Hand_R",
+      "root": "StageMicRoot",
+      "parts": [
+        "MicGrip",
+        "MicCollar",
+        "Grille",
+        "LiveLamp"
+      ],
+      "states": [
+        "StageMic"
+      ],
+      "clips": [
+        "Sing"
+      ],
+      "shaftRadiusM": 0.026,
+      "gripOffsetM": [
+        0.0715,
+        0,
+        0.063
+      ],
+      "capsuleHeightM": 0.178,
+      "capsuleRadiusM": 0.057,
+      "sha256": "ef5ddfa465d75205540d22c1dc2f3bc8402f67c29549fddcbe1526c43a841c29",
+      "bytes": 771212
     }
   ],
   "target": {

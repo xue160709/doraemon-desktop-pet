@@ -4,7 +4,7 @@ import {snackTakes} from './snack.js'
 import { director } from './stories.js'
 
 export const defaults = {
-  size:256, xlWidth:640, autonomous:true, gaze:true, sound:true, alarmSound:true, effects:true, sensing:true, applications:false, rememberStories:false
+  size:256, xlWidth:640, autonomous:true, gaze:true, sound:true, alarmSound:true, aiSound:true, effects:true, sensing:true, applications:false, rememberStories:false
 }
 export const widths = [192,256,320,640]
 export const selectedWidth = state=>state.size===640 ? state.xlWidth : state.size
@@ -21,6 +21,7 @@ export function preferences(saved) {
     }
   }
   if(saved?.alarmSound==null) values.alarmSound=values.sound
+  if(saved?.aiSound==null) values.aiSound=values.sound || values.alarmSound
   return values
 }
 
@@ -89,6 +90,9 @@ export function companion(catalog, initial, random=Math.random, memory) {
     state.manual=true
   }
   function act(id) {perform({id})}
+  function finishSong() {
+    if(state.scene==='Sing') begin('idle')
+  }
   function perform(next,completed=false) {
     if(!next) return
     if(takes.has(next.id)) {
@@ -165,6 +169,9 @@ export function companion(catalog, initial, random=Math.random, memory) {
   function command({type,value}) {
     rest()
     switch(type) {
+      case 'sing':
+        if(takes.has('Sing')) perform({id:'Sing',manual:true})
+        break
       case 'duet':
         if(state.mode!=='sleep' && joinable() && takes.has('TapWait'))
           perform(theatre.invite(true))
@@ -207,7 +214,7 @@ export function companion(catalog, initial, random=Math.random, memory) {
         break
       case 'face':
         if(!Number.isInteger(value) || value < -1 || value >= faces.length) break
-        if(state.mode==='sleep') begin('idle')
+        if(state.mode==='sleep' || state.scene==='Sing') begin('idle')
         state.face=state.face===value?-1:value
         break
       case 'set': {
@@ -219,7 +226,7 @@ export function companion(catalog, initial, random=Math.random, memory) {
           stories.reset()
           theatre.reset()
           desk.reset()
-          if(beat) begin('idle')
+          if(beat && !(state.scene==='Sing' && state.manual)) begin('idle')
         }
         break
       }
@@ -228,7 +235,7 @@ export function companion(catalog, initial, random=Math.random, memory) {
   function observe(world) {
     desk.observe(state.world,world,state.autonomous && joinable() && state.mode!=='sleep')
     state.world=world
-    stories.observe(world)
+    stories.observe(world,state.activity?.active.includes('music'))
     if(!joinable()) heldReply=null
     if(beat && (world?.quiet || (beat.thread==='chapter' && !inScene()) ||
        (!world && ['interest','environment'].includes(beat.thread)))) begin('idle')
@@ -242,7 +249,7 @@ export function companion(catalog, initial, random=Math.random, memory) {
         previous.end<=Date.now() && timer?.status==='due') theatre.lateFocus()
     if(beat && (beat.thread==='chapter' && !inScene() || (!state.paused && (beat.thread==='timer' || signal)))) begin('idle')
   }
-  function depart() {desk.depart();syncMemory()}
+  function depart() {finishSong();desk.depart();syncMemory()}
   function arrive(landed=true) {
     const delivered=desk.arrive(landed)
     syncMemory()
@@ -276,6 +283,12 @@ export function companion(catalog, initial, random=Math.random, memory) {
     const scene=takes.get(state.scene)
     const previous=state.elapsed
     state.elapsed+=dt
+    // Both tracks meet at 8 s. Wrap them on the same frame without going
+    // through idle or restarting the pose transition on each loop.
+    if(state.scene==='Sing' && !state.manual && scene.loop) {
+      state.elapsed%=scene.duration
+      return
+    }
     // A press that began inside the response window owns the last beat until
     // release / double-click resolution. Never sound a second landing under it.
     if(scene?.window && pendingReply===state.serial && previous<scene.window[1])
@@ -298,5 +311,5 @@ export function companion(catalog, initial, random=Math.random, memory) {
       else begin('idle',true)
     }
   }
-  return {state,observe,timing,acknowledge,depart,arrive,command,tick,act,touch,rest,drag,drop,replyToken}
+  return {state,observe,timing,acknowledge,depart,arrive,command,tick,act,finishSong,touch,rest,drag,drop,replyToken}
 }

@@ -18,7 +18,8 @@ export function systemPanel(root) {
       <div><span>${t('显示器')}</span><b id="screens"></b></div>
       <div><span>${t('网络提示')}</span><b id="network"></b></div>
     </div>
-    <div id="response"></div>
+    <div class="activity-entry"><div id="response"></div>
+      <button id="activity-link">${t('应用提醒')} <b></b> ›</button></div>
     <p class="guide">${t('不读取输入内容、截图或窗口标题，不保存应用记录。')}</p>`
   const login=$('#login'),desc=login.previousElementSibling.querySelector('p')
   let pending=false

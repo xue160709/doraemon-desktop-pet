@@ -5,6 +5,54 @@ export function resolveLanguage(choice, system) {
   return Object.hasOwn(languages,lang) ? lang : 'en'
 }
 const phrases = {
+  '拿麦唱歌':['Sing with a mic','マイクで歌う','마이크로 노래하기'],
+  '唱歌':['Sing','歌う','노래'],
+  'AI 提示音':['AI sounds','AI 通知音','AI 알림음'],
+  '试听提问':['Play question','質問を試聴','질문 듣기'],
+  '试听授权':['Play approval','承認を試聴','승인 듣기'],
+  '应用提醒':['App alerts','アプリ通知','앱 알림'],
+  '当前动态':['Activity','最新の動き','현재 활동'],
+  '选择应用':['Choose apps','アプリを選択','앱 선택'],
+  '微信':['WeChat','WeChat','위챗'],
+  '飞书':['Feishu / Lark','Feishu / Lark','페이슈 / Lark'],
+  '音乐播放':['Music playback','音楽の再生','음악 재생'],
+  '网易云音乐':['NetEase Music','NetEase Music','넷이즈 뮤직'],
+  '未读':['Unread','未読','읽지 않음'],
+  '有新提醒':['New alert','新着あり','새 알림'],
+  '等你回答':['Needs input','回答待ち','답변 대기'],
+  '去回答':['Answer','回答する','답변하기'],
+  '去设置':['Settings','設定を開く','설정 열기'],
+  '请求授权':['Approval request','承認リクエスト','승인 요청'],
+  '工作中':['Working','作業中','작업 중'],
+  '本轮结束':['Turn ended','応答終了','응답 종료'],
+  '执行异常':['Error','エラー','오류'],
+  '已中断':['Interrupted','中断','중단됨'],
+  '正在监听':['Listening','待機中','감지 중'],
+  '未找到本地记录':['No local sessions found','ローカル記録なし','로컬 기록 없음'],
+  '应用未运行':['App not running','アプリ未起動','앱 실행 안 됨'],
+  '暂时无法读取':['Unavailable','読み取り不可','읽을 수 없음'],
+  '需要辅助功能权限':['Accessibility access required','アクセシビリティ権限が必要','손쉬운 사용 권한 필요'],
+  '监听任务栏闪动':['Watching taskbar flashes','タスクバーの点滅を検出','작업 표시줄 깜빡임 감지 중'],
+  '默认只显示所选工具的状态，不保存会话正文。':['Shows only the selected tools’ status by default. Session text is never saved.','初期設定では選択したツールの状態のみを表示。会話の本文は保存しません。','기본적으로 선택한 도구의 상태만 표시해요. 대화 본문은 저장하지 않아요.'],
+  '显示问题摘要':['Show question previews','質問のプレビュー','질문 미리 보기'],
+  '仅在清单中显示新问题的前 72 个字，可能含敏感信息。':['Show up to 72 characters of new questions in the list only. May include sensitive text.','新しい質問の冒頭 72 文字を一覧だけに表示します。機密情報が含まれる場合があります。','새 질문의 앞 72자만 목록에 표시해요. 민감한 정보가 포함될 수 있어요.'],
+  '打开辅助功能设置':['Open Accessibility settings','アクセシビリティ設定を開く','손쉬운 사용 설정 열기'],
+  '仅检测聊天角标或任务栏闪动，以及播放器状态。不读取聊天内容或录音。':['Checks chat badges or taskbar flashes and player activity. No chats or audio are captured.','バッジやタスクバーの点滅、再生状態だけを確認。チャットの読み取りや録音はしません。','배지, 작업 표시줄 깜빡임과 재생 상태만 확인해요. 채팅을 읽거나 녹음하지 않아요.'],
+  '可另装 Hook 补充提问、授权或结束事件。关闭监听不会卸载 Hook。':['Optional hooks add question, approval or turn events. Turning off monitoring leaves hooks installed.','質問や承認、終了の検出には任意の Hook も使えます。監視をオフにしても Hook は残ります。','Hook으로 질문, 승인 요청, 종료를 추가 감지할 수 있어요. 감지를 꺼도 Hook은 유지돼요.'],
+  '取消':['Cancel','キャンセル','취소'],
+  '添加 Hook':['Add hook','Hook を追加','Hook 추가'],
+  '卸载 Hook':['Remove hook','Hook を削除','Hook 제거'],
+  '从配置中移除桌宠的 Hook，其他项目保留。':['Remove only the pet’s hooks from this configuration.','この設定からペットの Hook だけを削除します。','설정에서 펫의 Hook만 제거해요.'],
+  '将桌宠的本地命令写入客户端配置。它只传递状态，不代你回答或批准。重启客户端后生效。':['Adds a local pet command to the client settings. It reports status only and cannot answer or approve requests. Restart the client to apply.','クライアント設定にローカルコマンドを追加します。状態だけを伝え、回答や承認は行いません。再起動後に有効になります。','클라이언트 설정에 로컬 명령을 추가해요. 상태만 전달하며 답변하거나 승인하지 않아요. 클라이언트를 다시 시작하세요.'],
+  '请在 Codex 的 Hooks 设置中审阅并信任。':['Review and trust the hooks in Codex settings.','Codex の Hooks 設定で確認し、信頼してください。','Codex의 Hooks 설정에서 확인 후 신뢰하세요.'],
+  '无法更改配置，请检查文件格式和写入权限。':['Check the configuration format and write access.','設定形式と書き込み権限を確認してください。','설정 파일 형식과 쓰기 권한을 확인하세요.'],
+  '还没有新动态':['No activity yet','まだ動きはありません','아직 활동이 없어요'],
+  '已暂缓':['Snoozed','保留中','미룸'],
+  '查看':['View','見る','보기'],
+  '仅移除桌宠提醒':['Dismiss on the pet only','ペットの通知だけを消す','펫 알림만 지우기'],
+  '仅桌面版可用':['Desktop app only','デスクトップ版のみ','데스크톱 앱 전용'],
+  '请切回对应的应用或终端查看。':['Switch to the original app or terminal.','元のアプリか端末で確認してください。','원래 앱이나 터미널에서 확인하세요.'],
+  '暂缓 5 分钟':['Later · 5 min','5分後に','5분 뒤'],
   '关于与更新':['About & updates','情報と更新','정보 및 업데이트'],
   '关闭':['Close','閉じる','닫기'],
   '检查更新':['Check for updates','更新を確認','업데이트 확인'],
@@ -267,17 +315,17 @@ export function translate(lang,key) {
 export const catalogs = {
   en: [
     'Jump|Stomp|Sprint|Star jump|Kick|Balance|Spin|Dance|Bow|Blow a kiss|Shrug|Laugh|Sneeze|Startle|Tear up|Storytime|Wave|Nod|Cheer|March|Look around|Wink|Shake head|Yawn|Jolt awake|Exhale|Shy dodge|Peek|Chin up|Whistle|Sulky turn|Moved',
-    'Joy|Smile|Grin|Wink|Surprise|Anger|Hurt|Sleepy|Curious|Giggle|Doze|Pout|Hopeful|Daydream|Alert|Puzzled|Proud|Shy|Kiss|Smirk|Side glance|Bliss|Whistle|Beam|Fear|Sob|Sulky|Worried|Disgust|Speechless|Touched|Relieved',
-    'Active|Social|Daily|Moods','Basics|Moods|Playful|Feelings'
+    'Joy|Smile|Grin|Wink|Surprise|Anger|Hurt|Sleepy|Curious|Giggle|Doze|Pout|Hopeful|Daydream|Alert|Puzzled|Proud|Shy|Kiss|Smirk|Side glance|Bliss|Whistle|Beam|Fear|Sob|Sulky|Worried|Disgust|Speechless|Touched|Relieved|Hum|Sing along|High note',
+    'Active|Social|Daily|Moods','Basics|Moods|Playful|Feelings|Singing'
   ],
   ja: [
     'ジャンプ|地団駄|ダッシュ|開脚跳び|前蹴り|片足立ち|ターン|ダンス|おじぎ|投げキス|肩すくめ|大笑い|くしゃみ|びっくり|涙ぐむ|お話し|手を振る|うなずく|ばんざい|足踏み|きょろきょろ|ウインク|首を振る|あくび|はっと起きる|ほっと一息|照れ隠し|のぞき込む|得意げ|口笛|そっぽ向き|感涙',
-    '大喜び|ほほえみ|にっこり|ウインク|驚き|怒り|しょんぼり|眠い|興味津々|くすくす|うとうと|口をとがらす|わくわく|ぼんやり|警戒|はてな|得意げ|照れ|投げキス|にやり|ちら見|うっとり|口笛|満面の笑み|おびえ|大泣き|ぷくっと|心配|嫌そう|絶句|感動|安心',
-    '元気|ふれあい|日常|しぐさ','基本|しぐさ|おちゃめ|感情'
+    '大喜び|ほほえみ|にっこり|ウインク|驚き|怒り|しょんぼり|眠い|興味津々|くすくす|うとうと|口をとがらす|わくわく|ぼんやり|警戒|はてな|得意げ|照れ|投げキス|にやり|ちら見|うっとり|口笛|満面の笑み|おびえ|大泣き|ぷくっと|心配|嫌そう|絶句|感動|安心|鼻歌|リズム歌い|高音',
+    '元気|ふれあい|日常|しぐさ','基本|しぐさ|おちゃめ|感情|歌唱'
   ],
   ko: [
     '제자리 점프|발 구르기|달리기|팔 벌려 뛰기|앞차기|한 발 서기|빙글 돌기|춤추기|인사하기|손키스|어깨 으쓱|깔깔 웃기|재채기|깜짝 놀라기|눈물 흘리기|이야기하기|손 흔들기|끄덕이기|환호하기|제자리 걷기|두리번두리번|윙크하기|고개 젓기|하품하기|깜짝 깨기|한숨 돌리기|수줍게 피하기|들여다보기|턱 들기|휘파람|토라지기|감동의 눈물',
-    '기쁨|미소|눈웃음|윙크|놀람|화남|서러움|졸림|호기심|키득키득|꾸벅꾸벅|삐죽|기대|멍하니|경계|의아함|으쓱|수줍음|손키스|장난기|곁눈질|황홀함|휘파람|활짝 웃음|공포|엉엉 울기|삐침|걱정|질색|말문 막힘|감동|안도',
-    '활동|교감|일상|몸짓','기본|몸짓|장난|감정'
+    '기쁨|미소|눈웃음|윙크|놀람|화남|서러움|졸림|호기심|키득키득|꾸벅꾸벅|삐죽|기대|멍하니|경계|의아함|으쓱|수줍음|손키스|장난기|곁눈질|황홀함|휘파람|활짝 웃음|공포|엉엉 울기|삐침|걱정|질색|말문 막힘|감동|안도|흥얼거리기|리듬 타기|고음',
+    '활동|교감|일상|몸짓','기본|몸짓|장난|감정|노래'
   ]
 }

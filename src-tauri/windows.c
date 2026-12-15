@@ -160,3 +160,86 @@ int pet_audio_write(const int16_t *samples, uint32_t count) {
     next = (next + 1) % PET_AUDIO_SLOTS;
     return waveOutWrite(device, block, sizeof(WAVEHDR)) == MMSYSERR_NOERROR;
 }
+
+// Observe Shell requests for attention on this process's own window. This
+// needs no packaged identity or access to notification bodies.
+#include <commctrl.h>
+static volatile LONG alerts, listening;
+static UINT shell_message;
+
+static int pet_source(HWND window) {
+    DWORD pid=0;
+    if (!window || !GetWindowThreadProcessId(window,&pid) || !pid) return 0;
+    HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
+    if (!process) return 0;
+    WCHAR path[2048];
+    DWORD n=ARRAYSIZE(path);
+    BOOL ok=QueryFullProcessImageNameW(process,0,path,&n);
+    CloseHandle(process);
+    if (!ok) return 0;
+    const WCHAR *name=wcsrchr(path,L'\\');
+    name=name ? name+1 : path;
+    if (!_wcsicmp(name,L"Weixin.exe") || !_wcsicmp(name,L"WeChat.exe")) return 5;
+    if (!_wcsicmp(name,L"Feishu.exe") || !_wcsicmp(name,L"Lark.exe")) return 6;
+    if (!_wcsicmp(name,L"Codex.exe")) return 1;
+    if (!_wcsicmp(name,L"Claude.exe")) return 2;
+    if (!_wcsicmp(name,L"Antigravity.exe")) return 3;
+    if (!_wcsicmp(name,L"DeepSeek Harness.exe")) return 4;
+    return 0;
+}
+
+static LRESULT CALLBACK attention_proc(HWND wnd,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR data) {
+    (void)data;
+    if (msg==shell_message && wp==HSHELL_FLASH) {
+        int app=pet_source((HWND)lp);
+        LONG flag=app==5 ? 1 : app==6 ? 2 : 0;
+        if (flag & listening) InterlockedOr(&alerts,flag);
+    }
+    if (msg==WM_NCDESTROY) {
+        DeregisterShellHookWindow(wnd);
+        RemoveWindowSubclass(wnd,attention_proc,id);
+        InterlockedExchange(&listening,0);
+    }
+    return DefSubclassProc(wnd,msg,wp,lp);
+}
+
+void pet_subscribe(void *hwnd,int mask) {
+    HWND wnd=(HWND)hwnd;
+    if (mask==listening) return;
+    if (mask && !listening) {
+        shell_message=RegisterWindowMessageW(L"SHELLHOOK");
+        if (!shell_message || !SetWindowSubclass(wnd,attention_proc,401,0)) return;
+        if (!RegisterShellHookWindow(wnd)) {
+            RemoveWindowSubclass(wnd,attention_proc,401);
+            return;
+        }
+    } else if (!mask) {
+        DeregisterShellHookWindow(wnd);
+        RemoveWindowSubclass(wnd,attention_proc,401);
+    }
+    InterlockedAnd(&alerts,mask);
+    InterlockedExchange(&listening,mask);
+}
+
+int pet_flashes(void) {
+    if (!listening) return -1;
+    int app=pet_source(GetForegroundWindow());
+    return (int)InterlockedExchange(&alerts,0) | (app==5 ? 4 : app==6 ? 8 : 0);
+}
+
+struct TargetWindow { int source; HWND found; };
+static BOOL CALLBACK search_window(HWND wnd,LPARAM param) {
+    struct TargetWindow *t=(struct TargetWindow*)param;
+    if (IsWindowVisible(wnd) && !GetWindow(wnd,GW_OWNER) && pet_source(wnd)==t->source) {
+        t->found=wnd;
+        return FALSE;
+    }
+    return TRUE;
+}
+int pet_activate(int source) {
+    struct TargetWindow t={source,NULL};
+    EnumWindows(search_window,(LPARAM)&t);
+    if (!t.found) return 0;
+    if (IsIconic(t.found)) ShowWindowAsync(t.found,SW_RESTORE);
+    return SetForegroundWindow(t.found)!=0;
+}

@@ -61,6 +61,29 @@ canvas:active,#pet[data-mode="drag"] canvas { cursor:grabbing }
 #effects span.sleep:nth-child(3) { animation-delay:2.7s }
 #effects span.spark:nth-child(3),#effects span.heart:nth-child(3) { left:11%; top:41% }
 #effects.paused span { animation-play-state:paused }
+#wechat-unread {
+  position:absolute; top:16%; left:6%; z-index:2; height:clamp(24px,11cqw,38px);
+  padding:0 7px; gap:4px; border:1px solid #a2e4c1; border-radius:999px;
+  background:#fffffff5; color:#07914b; box-shadow:0 2px 6px #003c7226;
+  font-size:clamp(12px,5.4cqw,17px); font-variant-numeric:tabular-nums
+}
+#wechat-unread svg {width:1.35em;height:1.35em;color:#09b861}
+#wechat-unread:hover {background:#e9fff3}
+#now-playing {
+  position:absolute; top:16%; right:6%; width:clamp(42px,20cqw,68px); aspect-ratio:1.8;
+  display:flex; align-items:center; justify-content:center; gap:4%; pointer-events:none;
+  background:#fffffff5; border:1px solid #addbfb; border-radius:999px; color:#007bd1;
+  box-shadow:0 2px 6px #003c7226;
+}
+#now-playing svg { width:39%; height:auto; margin-right:3% }
+#now-playing i { width:5%; height:46%; background:#0099e7; border-radius:9px }
+#now-playing i:nth-of-type(2) { height:64%; animation-delay:-.37s }
+#now-playing i:nth-of-type(3) { height:38%; animation-delay:-.15s }
+#now-playing i:nth-of-type(4) { height:53%; animation-delay:-.54s }
+@media (prefers-reduced-motion:no-preference) {
+  #now-playing:not(.still) i { animation-name:music-level; animation-duration:.62s; animation-iteration-count:infinite; animation-direction:alternate }
+}
+@keyframes music-level { from { transform:scaleY(.32) } to { transform:scaleY(1) } }
 @keyframes float {
   0% { opacity:0; transform:translateY(100%) scale(.25) rotate(-18deg) }
   23% { opacity:1 }
@@ -86,14 +109,17 @@ nav button[aria-pressed="true"] { color:var(--blue) }
 nav button small { font-size:11px; font-weight:600; background:#f1f5f9; color:#657f93; padding:1px 5px; border-radius:7px }
 nav button:is(#moves,#faces)[aria-pressed="true"]:after { content:""; position:absolute; bottom:-1px; left:0; right:0; height:3px; border-radius:3px; background:#1199ef }
 nav button[aria-pressed="true"] small { background:var(--tint); color:var(--blue) }
-#random,#natural { font-size:13px; font-weight:500; color:var(--blue) }
-#random svg,#natural svg,#sleep svg,#sequence svg,.system svg { width:16px; height:16px }
+#sing,#random,#natural { font-size:13px; font-weight:500; color:var(--blue) }
+#sing svg,#random svg,#natural svg,#sleep svg,#sequence svg,.system svg { width:16px; height:16px }
+nav:has(#sing:not([hidden])) { gap:12px }
+#groups:has(button:nth-child(5)) button { font-size:12px }
 #groups,#sizes { display:flex; align-items:stretch; padding:3px; gap:3px; height:32px; border-radius:11px; background:#eff4f8 }
 #groups button,#sizes button { flex:1; border-radius:8px; font-size:13px; font-weight:500; color:#5c7283 }
 #groups button[aria-pressed="true"],#sizes button[aria-pressed="true"] {
   background:white; box-shadow:0 1px 4px #264a7222; font-weight:650; color:var(--blue)
 }
 #cards { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:11px }
+#cards:has(>button:nth-child(3):last-child) { grid-template-columns:repeat(3,1fr) }
 #cards button {
   position:relative; height:99px; border-radius:14px; background:#f4f8fb;
   flex-direction:column; gap:1px; padding:3px 0 6px; font-weight:500;
@@ -234,24 +260,24 @@ button[aria-checked="true"]:after { transform:translateX(15px) }
 #response { color:#006bb1; font-weight:600; font-size:13px }
 #system-page .guide { margin:5px 0 0 }
 
-:is(#alarm,#update-notice) {
+:is(#alarm,#update-notice,#activity-notice) {
   position:absolute; left:4%; width:92%; bottom:3%; padding:6px; background:#fffffffa;
   border:1px solid #bbdff5; border-radius:14px; box-shadow:0 3px 12px #0a3f6940;
   text-align:center; font-size:clamp(11px,5.2cqw,14px);
 }
-:is(#alarm,#update-notice) strong { display:flex; align-items:center; justify-content:center; gap:6px }
+:is(#alarm,#update-notice,#activity-notice) strong { display:flex; align-items:center; justify-content:center; gap:6px }
 #alarm strong:before {
   content:""; width:1em; height:1em; border:1.6px solid #007bc6; border-radius:50%;
   background:linear-gradient(#007bc6 0 0) 50% 27%/1.5px 36% no-repeat,
              linear-gradient(#007bc6 0 0) 68% 53%/31% 1.5px no-repeat;
 }
-:is(#alarm,#update-notice) div { display:flex; gap:4px; margin-top:4px }
-:is(#alarm,#update-notice) button { flex:1; padding:5px 1px; line-height:1.2; background:var(--tint); color:#0068ac; font-weight:600; border-radius:8px }
-#alarm #confirm-time,#update-notice #notice-restart { background:#0079cc; color:white }
+:is(#alarm,#update-notice,#activity-notice) div { display:flex; gap:4px; margin-top:4px }
+:is(#alarm,#update-notice,#activity-notice) button { flex:1; padding:5px 1px; line-height:1.2; background:var(--tint); color:#0068ac; font-weight:600; border-radius:8px }
+#alarm #confirm-time,#update-notice #notice-restart,#activity-view { background:#0079cc; color:white }
 #update-notice strong { color:#076445; overflow-wrap:anywhere }
 #update-notice button { min-height:28px }
 #update-notice #notice-restart { flex:1.35 }
-#pet:has(:is(#alarm,#update-notice):not([hidden])) #quick { top:44% }
+#pet:has(:is(#alarm,#update-notice,#activity-notice):not([hidden])) #quick { top:44% }
 @media(prefers-reduced-motion:no-preference) {
   #alarm.ring { animation:appear .22s ease-out }
   #alarm.ring strong:before { animation:chiming .35s ease-in-out 3 }
@@ -357,3 +383,50 @@ button[aria-checked="true"]:after { transform:translateX(15px) }
 #releases { color:#006bb1; margin-right:auto; text-decoration:none; font-size:12px }
 #releases:hover { text-decoration:underline }
 #releases-url { margin-top:10px; width:100%; user-select:text; -webkit-user-select:text }
+
+/* The app feed lives inside Computer status, sharing the existing window. */
+.activity-entry { display:flex; align-items:center; justify-content:space-between; gap:6px }
+#activity-link,#grant-access,.activity-item button,.hook {
+  flex:none; background:var(--tint); color:#006bac; padding:6px 10px; font-size:12px; font-weight:600
+}
+#activity-link b:empty { display:none }
+#system-page #readings { margin:9px 0 6px; row-gap:6px; padding:10px 12px }
+#activity-page { height:382px; margin-top:14px; display:flex; flex-direction:column; gap:9px }
+#activity-page .switcher button { flex:1 }
+.activity-scroll { overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin }
+#activity-page .setting { min-height:40px; gap:7px; height:auto; padding:3px }
+#activity-page .setting div,.activity-item div { flex:1; min-width:0 }
+#activity-page .setting p { font-size:11px; line-height:1.2; margin-top:0 }
+#activity-page .guide { font-size:12px; line-height:1.5; color:var(--dim); margin:4px 3px 6px }
+#activity-list > .guide { text-align:center; margin-top:90px }
+#activity-page .hook { padding:5px 8px }
+#grant-access { margin:6px 0 }
+#activity-error { color:#924300; font-size:12px; margin:0 }
+.activity-item { display:flex; align-items:center; gap:6px; padding:9px 3px; border-bottom:1px solid var(--line) }
+.activity-item small { display:block; color:var(--dim); margin-top:3px; font-variant-numeric:tabular-nums; font-size:11px }
+.activity-item b { font-size:12px; color:#237a66 }
+.activity-item:has(.question-excerpt) { flex-wrap:wrap }
+.question-excerpt {
+  flex:0 0 100%; margin:0; font-size:13px; line-height:1.5; color:#405b71;
+  overflow-wrap:anywhere; user-select:text; -webkit-user-select:text
+}
+#activity-page .ai-samples {display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+#activity-page .ai-samples button {font-size:12px;padding:4px 7px;border-radius:8px;background:#e8f5ff;color:#076ba7}
+#activity-page #ai-sounds,#activity-page #question-previews { padding-block:8px }
+#activity-page #preview-help { margin-top:3px; line-height:1.45; white-space:normal }
+.activity-item .clear-event { padding:2px; min-width:24px; font-size:17px; color:var(--dim); background:transparent }
+.activity-item .clear-event:hover { background:var(--tint) }
+.activity-item:is([data-kind=question],[data-kind=approval],[data-kind=failed]) b,
+#activity-notice:is([data-kind=question],[data-kind=approval]) strong { color:#a84a0c }
+#activity-notice strong { overflow-wrap:anywhere; cursor:pointer }
+#activity-notice button { min-height:27px }
+#hook-dialog h2 { font-size:16px; margin-top:0 }
+#hook-dialog code { overflow-wrap:anywhere; font-size:12px; color:var(--dim) }
+#hook-dialog div { display:flex; justify-content:end; gap:10px }
+#hook-dialog button { padding:6px 10px }
+#hook-confirm { background:var(--blue); color:white }
+
+#activity-notice[data-compact=true]:not(:hover):not(:focus-within) div { display:none }
+#activity-notice[data-compact=true] strong:before {
+  content:""; width:7px; height:7px; border-radius:50%; background:#f69927
+}
