@@ -1,3 +1,4 @@
+import {alarmZoom,previewLayout} from './alarm-zoom.js'
 import {motionClock} from './cadence.js'
 import {flightDirector} from './flight.js'
 import {playSound,prepareSound,stopSound} from './sounds.js'
@@ -16,6 +17,7 @@ import {stage} from './stage.js'
 
 const $=selector=>document.querySelector(selector)
 const pet=$('#pet'), canvas=$('canvas'), hint=$('.hint'), quick=$('#quick')
+const later=$('#play-later'), praise=$('#praise-hint')
 const updateNotice=$('#update-notice'), noticeStatus=updateNotice.querySelector('strong')
 const activityNotice=$('#activity-notice')
 const musicMark=$('#now-playing'), wechatMark=$('#wechat-unread')
@@ -46,6 +48,8 @@ function localize(code) {
   document.title=tr('哆啦 A 梦')
   pet.setAttribute('aria-label',document.title)
   canvas.setAttribute('aria-label',tr(canvasLabel))
+  later.textContent=tr('下次再玩')
+  praise.textContent=tr('点铃铛夸夸它')
   quick.title=tr('打开动作面板')
   quick.setAttribute('aria-label',quick.title)
   $('#notice-later').textContent=tr('稍后再说')
@@ -62,14 +66,18 @@ window.addEventListener('storage',e=>{
 
 const petLife=companion(__CATALOG__,readJSON(SETTINGS_KEY),Math.random,{
   read:()=>readJSON(STORY_KEY),
-  write:data=>writeJSON(STORY_KEY,data)
+  write:data=>writeJSON(STORY_KEY,data),
+  readGrowth:()=>readJSON('dora-growth-v1'),
+  writeGrowth:data=>writeJSON('dora-growth-v1',data),
+  readMoments:()=>readJSON('dora-moments-v1'),
+  writeMoments:data=>writeJSON('dora-moments-v1',data)
 })
-const takes=new Map(__CATALOG__.scenes.map(row=>[row.id,row]))
+const takes=new Map([...__CATALOG__.scenes,...__CATALOG__.affect].map(row=>[row.id,row]))
 const {state}=petLife
 const lips=musicMouth(player=>native('music_levels',{player}))
 const foley=soundtrack(name=>playSound(name,'action'),()=>stopSound('action'))
-let panelOpen=!desktop, reportProgress=false, visible=true, ready=false, press=null, lastHit=false
-let hintTimer, clickTimer, pendingReply=null, previousTap=null, frameToken
+let panelOpen=!desktop, reportGrowth=false, reportProgress=false, visible=true, ready=false, press=null, lastHit=false
+let hiddenAt=0, hintTimer, clickTimer, pendingTap=null, pendingReply=null, previousTap=null, frameToken
 let lastReport=0, lastSerial=-1, lastPaint=0, lastTick=0, seconds=0, stillFrames=0
 let view, lastDraw=-1, reading=false, nextRead=0, localMotion=0, lastPointer=null
 let petW=0, petH=0
@@ -105,6 +113,8 @@ function finishFlight() {
 }
 function requestFlight(message) {
   if(message.generation<=flight.ticket()) return
+  clearTimeout(press?.hold)
+  if(press?.stroking) petLife.endStroke(false)
   if(press?.dragging) petLife.drop(false)
   if(press && canvas.hasPointerCapture(press.id)) canvas.releasePointerCapture(press.id)
   press=lastPointer=previousTap=null
@@ -123,11 +133,17 @@ function windowChanged(message) {
   const changed=visible!==message.visible
   visible=message.visible
   if(!visible) { lips.stop(); cancelTap(); dismissAck(); stopSound('action') }
+  if(changed && !visible) hiddenAt=Date.now()
+  if(changed && visible && hiddenAt) {
+    petLife.elapse(Math.max(0,(Date.now()-hiddenAt)/1000))
+    hiddenAt=0
+  }
   if(message.immediate && ready) {
-    if(state.note==='away') petLife.arrive(false)
+    if(changed && !visible) petLife.depart()
+    if(state.note==='away' && visible) petLife.arrive(changed)
     finishFlight()
   }
-  if(changed) sense()
+  if(changed) { sense(); renderAlarm() }
   if(visible && state.timer?.status==='running') changeTimer({op:'tick'})
   cancelAnimationFrame(frameToken)
   if(visible && ready) {
@@ -163,13 +179,14 @@ const enabledApps=()=>state.activity?.active??[]
 const needsAttention=item=>waiting(item) && !item.snoozed
 const nextChime=aiChimes()
 let mentioned='',activeSong=null,compactTimer
-let songStopped=false,resumeSongAt=0
+let songStopped=false,resumeSongAt=0,newSong=false
 const activity=activityMonitor((enabled,previews)=>native('read_activity',{enabled,previews}),snapshot=>{
   state.activity=snapshot
   const song=snapshot.items.find(x=>x.kind==='playing')
   if(song?.player!==activeSong){
     if(!state.manual) petLife.finishSong()
     activeSong=song?.player
+    newSong=!!activeSong
     songStopped=false
     resumeSongAt=0
   }
@@ -185,6 +202,7 @@ function renderActivity(){
   // A completion or chat bubble can coexist with music. Only actionable
   // requests, failures and quiet states take the microphone away.
   const urgent=notice && (waiting(notice) || notice.kind==='failed')
+  if(urgent) petLife.interruptFeeling()
   if((blocked || urgent) && state.scene==='Sing' && !state.manual) {
     resumeSongAt=state.elapsed
     if(state.paused) songStopped=true
@@ -223,7 +241,8 @@ function renderActivity(){
   // cannot silence the cue when it starts or changes poses.
   if(chime) playSound(chime)
   const free=state.mode==='idle' && !state.paused && !press && !pendingReply && state.autonomous && !state.world?.conserve
-  if(activeSong && free && !songStopped && !urgent) {
+  if(activeSong && free && !songStopped && !urgent && !state.beside && !state.canComfort) {
+    if(newSong) {petLife.music();newSong=false}
     petLife.act('Sing')
     state.elapsed=resumeSongAt
     resumeSongAt=0
@@ -244,12 +263,21 @@ function renderActivity(){
   showHint('')
   if(free && state.mode==='idle') petLife.act(({question:'Curious',approval:'Wave',unread:'LookAround',failed:'Shrug',finished:'Cheer'})[notice.kind])
 }
+function renderSocialCue() {
+  const blocked=state.paused || !visible || flight.active() || state.world?.quiet || state.world?.passive ||
+    state.timer?.status==='due' || state.timer?.stage==='focus' && state.timer.status==='running' ||
+    !ack.hidden || !activityNotice.hidden || !updateNotice.hidden || !hint.hidden
+  later.hidden=blocked || !state.invitation
+  praise.hidden=blocked || !state.praise || !state.effects || state.mode!=='idle'
+}
 function renderUpdateNotice() {
   renderActivity()
+  renderSocialCue()
   if(!updateVersion && updateNotice.hidden) return
   const focus=state.timer?.stage==='focus' && state.timer.status==='running'
   updateNotice.hidden=!activityNotice.hidden || !updateVersion || !ready || !visible || waitingForSample || !!state.world?.quiet ||
     focus || state.timer?.status==='due' || !ack.hidden || state.mode==='sleep' || state.mode==='drag'
+  renderSocialCue()
   if(!updateNotice.hidden) {
     const title=translate(language,'更新已下载')+' · v'+updateVersion
     if(noticeStatus.textContent!==title) noticeStatus.textContent=title
@@ -258,6 +286,7 @@ function renderUpdateNotice() {
 function renderAlarm() {
   renderUpdateNotice()
   alarm.hidden=!visible || waitingForSample || !!state.world?.quiet || state.timer?.status!=='due'
+  zoom.show(alarm.hidden || flight.active()?null:state.timer)
   if(alarm.hidden) return
   const tr=k=>translate(language,k)
   const [text,confirm]=message(state.timer,tr)
@@ -334,7 +363,7 @@ function showHint(text,duration) {
   clearTimeout(hintTimer)
   hint.hidden=!text
   hint.textContent=text
-  if(text) hintTimer=setTimeout(()=>hint.hidden=true,duration)
+  if(text) hintTimer=setTimeout(()=>{hint.hidden=true;renderSocialCue()},duration)
 }
 function interactionSound(contact) {
   if(!visible || flight.active() || state.mode!=='playing') {foley.cancel();return}
@@ -393,19 +422,42 @@ function update() {
   effectsLayer.classList.toggle('paused',state.paused)
   if(panelOpen) publish(state)
 }
-async function resize(initial=false) {
-  const width=selectedWidth(state)
-  if(desktop) {
-    state.limit=await native('resize_pet',{width,initial})
-    if(panelOpen) publish(state)
-  } else {
-    pet.style.width=width+'px'
-    pet.style.height=width*1.125+'px'
+const slot=desktop?null:document.createElement('div')
+const zoom=alarmZoom({
+  actor:$('#actor'),selected:()=>selectedWidth(state),
+  animated:()=>state.effects && visible && !state.world?.quiet && !flight.active() &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  busy:()=>!!press,
+  async apply(params) {
+    const layout=desktop?await native('resize_pet',params):previewLayout(pet,slot,params)
+    alarm.style.setProperty('--normal-width',Math.min(params.width,layout.limit)+'px')
+    if(desktop) {
+      state.limit=layout.limit
+      if(panelOpen) publish(state)
+    }
+    stillFrames=0; lastDraw=-1; nextRead=0
+    petW=pet.clientWidth; petH=pet.clientHeight
+    return layout
   }
-  petW=pet.clientWidth; petH=pet.clientHeight
-}
+})
+const {resize}=zoom
 const savePreferences=()=>writeJSON(SETTINGS_KEY,preferences(state))
-function cancelTap() { clearTimeout(clickTimer); pendingReply=null }
+function cancelTap() {
+  clearTimeout(clickTimer)
+  previousTap=pendingReply=pendingTap=null
+}
+function confirmTap() {
+  const apply=pendingTap
+  cancelTap()
+  apply?.()
+}
+function deferTap(callback) {
+  pendingTap=callback
+  clickTimer=setTimeout(confirmTap,280)
+}
+function nearTap(e,now) {
+  return previousTap && now-previousTap.time<280 && Math.hypot(e.screenX-previousTap.x,e.screenY-previousTap.y)<13
+}
 
 function action(msg) {
   if(msg.type==='source' && desktop && sources.includes(msg.value)) {
@@ -432,6 +484,11 @@ function action(msg) {
     if(msg.value===updateVersion) { updateVersion=null; renderUpdateNotice() }
     return
   }
+  if(msg.type==='watchGrowth') {
+    reportGrowth=msg.value===true
+    if(reportGrowth) publish(state)
+    return
+  }
   if(msg.type==='sync') {
     reportProgress=!!msg.value
     publish(state)
@@ -443,7 +500,7 @@ function action(msg) {
     return
   }
   if(press?.dragging) return
-  showHint(''); cancelTap()
+  showHint(''); cancelTap();previousTap=null
   const size=selectedWidth(state), fx=state.effects
   const previous=state.serial, waking=state.mode==='sleep'
   if(activeSong) {
@@ -483,7 +540,12 @@ function action(msg) {
 
 function frame(now) {
   if(!visible) return
-  const dt=lastTick ? Math.max(0,Math.min(.15,(now-lastTick)/1000)) : 0
+  const oldMood=state.affect, oldPraise=state.praise, oldBeside=state.beside
+  const elapsed=lastTick?Math.max(0,(now-lastTick)/1000):0
+  const dt=Math.min(.15,elapsed)
+  // Story contacts run on the playhead. Affect also rests during a long
+  // system sleep, without fast-forwarding the performance or its rewards.
+  if(elapsed>dt) petLife.elapse(elapsed-dt)
   lastTick=now
   if(flight.active()) {
     lips.stop()
@@ -499,18 +561,25 @@ function frame(now) {
     if(press?.dragging && press.moved && !press.sending) moveWindow(press)
     else if(!press && !reading && now>=nextRead) poll(now)
   }
-  if(!state.paused) {
+  if(state.paused) petLife.elapse(dt)
+  else {
     seconds+=dt
-    const {serial,snackReady,ending,snack,canWatch,note}=state
-    petLife.tick(dt,panelOpen,press?.reply??pendingReply)
+    const {serial,snackReady,ending,snack,canWatch,canGive,note,hasMoments}=state
+    petLife.tick(dt,panelOpen,press?.reply??press?.comfort??pendingReply)
     // A story can change the saved parcel or letter in the middle of a clip.
     // Send those events immediately, even when the playhead is collapsed.
     if(panelOpen && serial===state.serial && (snackReady!==state.snackReady || ending!==state.ending ||
-       snack!==state.snack || canWatch!==state.canWatch || note!==state.note)) publish(state)
+       snack!==state.snack || canWatch!==state.canWatch || canGive!==state.canGive || note!==state.note ||
+       hasMoments!==state.hasMoments)) publish(state)
     if(serial!==state.serial && (state.sequence || state.scene ||
-       ['typing','watch','map','show'].includes(state.story))) interactionSound()
+       ['typing','watch','map','show','choice'].includes(state.story))) interactionSound()
     else foley.advance(state)
   }
+  if(oldPraise!==state.praise || oldBeside!==state.beside) renderSocialCue()
+  if(panelOpen && reportGrowth && oldMood!==state.affect && (oldMood.v!==state.affect.v || oldMood.a!==state.affect.a || oldMood.mood!==state.affect.mood ||
+     oldMood.changed!==state.affect.changed || oldMood.settling!==state.affect.settling ||
+     oldMood.cause!==state.affect.cause || oldBeside!==state.beside ||
+     oldMood.bond.some((v,i)=>v!==state.affect.bond[i]))) publish(state)
   const singing=desktop && state.musicMouth && activeSong && state.scene==='Sing' && !state.paused && !musicMark.hidden
   const mouth=lips.sample(singing?activeSong:'',now)
   const dirty=lastDraw!==state.serial
@@ -544,7 +613,14 @@ function track(x,y) {
     y>=notice.offsetTop && y<=notice.offsetTop+notice.offsetHeight
   const overWechat=!wechatMark.hidden && x>=wechatMark.offsetLeft && x<=wechatMark.offsetLeft+wechatMark.offsetWidth &&
     y>=wechatMark.offsetTop && y<=wechatMark.offsetTop+wechatMark.offsetHeight
-  const hit=inQuick || overNotice || overWechat || (hover && view.hit(x,y))
+  if(zoom.moving() && hover) {
+    const rect=canvas.getBoundingClientRect()
+    x=(x-rect.left)*w/rect.width
+    y=(y-rect.top)*h/rect.height
+  }
+  const overLater=!later.hidden && x>=later.offsetLeft && x<=later.offsetLeft+later.offsetWidth &&
+    y>=later.offsetTop && y<=later.offsetTop+later.offsetHeight
+  const hit=overLater || inQuick || overNotice || overWechat || (hover && view.hit(x,y))
   if(hit!==lastHit) {
     lastHit=hit
     native('hit_test',{ignore:!hit}).catch(()=>{lastHit=!hit})
@@ -572,6 +648,7 @@ async function moveWindow(current) {
 
 function wire() {
   const viewActivity=async()=>{await pocket(true);await showActivity()}
+  later.onclick=()=>action({type:'later',value:state.serial})
   wechatMark.onclick=async()=>{
     try {await native('open_activity',{source:'wechat',session:''})}
     catch {await viewActivity()}
@@ -635,14 +712,37 @@ function wire() {
       track(e.clientX-rect.left,e.clientY-rect.top)
     }
   })
+  // A tap or hold begun on the last frame can finish in the follow-through.
+  // The serial still prevents it from comforting a newer take of the same kind.
+  const stillCurrent=p=>p.comfort!=null?p.comfort===petLife.comfortToken():p.take==null || p.take===state.serial
   canvas.onpointerdown=e=>{
     if(e.button!==0 || e.ctrlKey || press || flight.active() || !view.hit(e.offsetX,e.offsetY)) return
     e.preventDefault()
-    showHint(''); cancelTap()
+    // A second hit elsewhere cannot be a double click. Complete the first
+    // gesture before capturing the next one, including cross-zone bursts.
+    if(!nearTap(e,performance.now())) confirmTap()
+    const praised=praise.hidden?null:state.praise
+    showHint('')
     const zone=view.zone(e.offsetX,e.offsetY)
     const side=zone==='hand'?view.handSide(e.offsetX,e.offsetY):undefined
-    press={id:e.pointerId,x:e.screenX,y:e.screenY,zone,side,reply:petLife.replyToken(),take:state.scene?state.serial:null,
-      grab:{x:e.offsetX,y:e.offsetY},dragging:false}
+    const rect=pet.getBoundingClientRect()
+    press={id:e.pointerId,x:e.screenX,y:e.screenY,zone,side,reply:petLife.replyToken(),
+      comfort:zone==='head' || zone==='hand'?petLife.comfortToken():null,
+      praised:zone==='bell'?praised:null,take:state.scene || (zone==='bell' && praised)?state.serial:null,
+      grab:{x:e.clientX-rect.left,y:e.clientY-rect.top},dragging:false}
+    if(zone==='head' && press.reply==null && !state.chapter && (!state.scene || state.story==='company' || state.canComfort) && state.mode!=='sleep') {
+      const held=press,serial=state.serial
+      held.hold=setTimeout(()=>{
+        if(press!==held || held.dragging || (state.serial!==serial && (held.comfort==null || !stillCurrent(held))) || !visible || flight.active()) return
+        if(petLife.stroke(held.xSide)) {
+          held.stroking=true
+          previousTap=null
+          interactionSound('head')
+          update()
+        }
+      },650)
+      held.xSide=e.clientX<rect.left+rect.width/2?'L':'R'
+    }
     canvas.setPointerCapture(e.pointerId)
     petLife.rest()
   }
@@ -650,6 +750,9 @@ function wire() {
     if(!press || e.pointerId!==press.id) return
     const dx=e.screenX-press.x, dy=e.screenY-press.y
     if(!press.dragging && Math.hypot(dx,dy)>5) {
+      clearTimeout(press.hold)
+      cancelTap()
+      if(press.stroking) {petLife.endStroke(false);press.stroking=false}
       press.dragging=true
       foley.cancel()
       petLife.drag(press.reply)
@@ -660,7 +763,7 @@ function wire() {
       else {
         const x=Math.max(0,Math.min(innerWidth-pet.clientWidth,e.clientX-press.grab.x))
         const y=Math.max(0,Math.min(innerHeight-pet.clientHeight,e.clientY-press.grab.y))
-        Object.assign(pet.style,{position:'fixed',left:x+'px',top:y+'px',margin:'0'})
+        Object.assign(slot.style,{position:'fixed',left:(x-pet.offsetLeft)+'px',top:(y-pet.offsetTop)+'px',margin:'0'})
       }
     }
   }
@@ -668,45 +771,61 @@ function wire() {
     if(!press || (e.pointerId!==undefined && e.pointerId!==press.id)) return
     const current=press
     press=null
+    clearTimeout(current.hold)
+    if(current.stroking) {
+      petLife.endStroke(e.type==='pointerup')
+      foley.advance(state)
+      zoom.sync()
+      update()
+      return
+    }
     if(current.dragging) {
       if(desktop) native('drag_pet',{grab:current.grab,finish:true}).then(()=>{
-        if(state.size===640) resize()
+        if(state.size===640 || petW!==selectedWidth(state)) resize()
+        else zoom.sync()
       })
+      else zoom.sync()
       petLife.drop(e.type==='pointerup')
       interactionSound('drop')
       previousTap=null
       update()
       return
     }
-    if(e.type!=='pointerup' || (current.take!=null && current.take!==state.serial)) return
+    zoom.sync()
+    if(e.type!=='pointerup' || !stillCurrent(current)) return
     const now=performance.now()
-    if(previousTap && now-previousTap.time<280 && Math.hypot(e.screenX-previousTap.x,e.screenY-previousTap.y)<13) {
-      previousTap=null
-      petLife.act('Jump')
+    if(nearTap(e,now)) {
+      cancelTap()
+      petLife.jump()
       interactionSound()
       update()
     } else {
+      confirmTap()
       previousTap={x:e.screenX,y:e.screenY,time:now}
       const answer=provisional=>{
         pendingReply=null
-        if(current.take!=null && current.take!==state.serial) return
+        if(!stillCurrent(current)) return
         const waking=state.mode==='sleep', before=state.serial
-        const commit=petLife.touch(current.zone,now,current.reply,current.side,provisional)
+        const commit=petLife.touch(current.zone,now,current.reply,current.side,provisional,current.praised)
         if(before===state.serial) return
-        if(commit) clickTimer=setTimeout(commit,280)
+        if(commit) deferTap(()=>{commit();update()})
         const angry=!state.scene && __CATALOG__.moves[state.index].id==='Angry'
         interactionSound(waking?'wake':angry?'angry':current.zone==='snack'?'hand':current.zone)
         update()
       }
-      if(current.reply!=null || state.story==='peace') {
-        pendingReply=current.reply
-        clickTimer=setTimeout(()=>answer(false),280)
+      if(current.reply!=null || state.story==='peace' || state.mode==='sleep' || current.praised ||
+         (state.affect.conflict || state.canComfort) && ['head','hand'].includes(current.zone)) {
+        pendingReply=current.reply??current.comfort
+        deferTap(()=>answer(false))
       } else answer(true)
     }
   }
   for(const name of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(name,release)
-  window.addEventListener('blur',release)
-  window.addEventListener('resize',()=>{ stillFrames=0; petW=pet.clientWidth; petH=pet.clientHeight })
+  window.addEventListener('blur',e=>{release(e);cancelTap();previousTap=null})
+  window.addEventListener('resize',()=>{
+    stillFrames=0; lastDraw=-1; petW=pet.clientWidth; petH=pet.clientHeight
+    if(!desktop) resize()
+  })
   canvas.addEventListener('webglcontextlost',e=>{ e.preventDefault(); fail(Error('WebGL context lost')) })
   canvas.addEventListener('webglcontextrestored',()=>location.reload())
 }
@@ -720,6 +839,9 @@ function fail(error) {
 async function start() {
   if(!desktop) {
     document.body.classList.add('preview')
+    slot.id='pet-slot'
+    pet.before(slot)
+    slot.append(pet)
     await import('./panel.js')
   } else {
     const requested=await native('launch_size')

@@ -42,7 +42,13 @@ pub fn install(app: &tauri::App) {
     let check_deadline = std::env::var_os("DORA_TEST_REAL_TIMER").is_some();
     let measure = std::env::var_os("DORA_TEST_FRAMES").is_some();
     let flight = std::env::var_os("DORA_TEST_FLIGHT").is_some();
-    let expected = if measure {
+    let affect = std::env::var_os("DORA_TEST_AFFECT").is_some();
+    if affect {
+        assert!(app.config().identifier.ends_with(".affect.check"));
+    }
+    let expected = if affect {
+        17
+    } else if measure {
         0
     } else if flight {
         13
@@ -109,6 +115,10 @@ pub fn install(app: &tauri::App) {
         wait();
         for w in [&pet, &panel] {
             w.eval(setup).unwrap();
+        }
+        if affect {
+            include!("../tests/affect-native.rs");
+            return;
         }
         if measure {
             pet.eval(include_str!("measure-frames.js")).unwrap();
@@ -314,6 +324,14 @@ pub fn install(app: &tauri::App) {
             )
             .unwrap();
         wait();
+        let normal = position(&pet).unwrap();
+        let location = pet
+            .app_handle()
+            .path()
+            .app_config_dir()
+            .unwrap()
+            .join("position.json");
+        let saved = fs::read(&location).ok();
         panel
             .eval("$('#pomodoro').click(); $('#begin').click()")
             .unwrap();
@@ -323,6 +341,9 @@ pub fn install(app: &tauri::App) {
           $('#secondary-time').click()
         "#).unwrap();
         wait();
+        assert_eq!(size(&pet).unwrap(), (288., 324.));
+        assert_eq!(fs::read(&location).ok(), saved);
+        check_panel();
         pet.eval(
             r#"
           const box=$('#alarm').getBoundingClientRect()
@@ -341,6 +362,12 @@ pub fn install(app: &tauri::App) {
           $('#options').click()
         "#).unwrap();
         wait();
+        assert_eq!(size(&pet).unwrap(), (192., 216.));
+        let restored = position(&pet).unwrap();
+        assert_eq!((restored.x, restored.y), (normal.x, normal.y));
+        assert_eq!(fs::read(&location).ok(), saved);
+        check_panel();
+        eprintln!("Pomodoro 192 -> 288 -> 192 with original position and preferences");
         tray_action(&handle, "cancel_timer").unwrap();
         wait();
         pet.eval("if(JSON.parse(localStorage.getItem('dora-timer-v1')).timer) report('FAIL tray cancel')").unwrap();
@@ -399,10 +426,6 @@ pub fn install(app: &tauri::App) {
                 const latency=Date.now()-timer.end
                 requireCheck(timer.status==='due' && latency>=0 && latency<2000,
                   'one-minute native alert latency (ms) '+latency)
-                $('#confirm-time').click()
-                requireCheck(!$('#ack').hidden && $('#ack').dataset.kind==='praise' &&
-                  $('#ack .thumb').getBoundingClientRect().width>0 && $('#alarm').hidden,
-                  'one-minute acknowledgment shows a thumb')
               })
               timerObserver.observe(alarmNode,{attributes:true,attributeFilter:['hidden']})
               $('#quick').click()
@@ -415,7 +438,7 @@ pub fn install(app: &tauri::App) {
                     r#"
               $('#clock').click()
               $('#reminders').click()
-              $('#plan').elements.type.value='once'
+              $('#plan').elements.type.value='every'
               $('#plan').elements.type.dispatchEvent(new Event('input',{bubbles:true}))
               $('#plan').elements.minutes.value=1
               $('#begin').click()
@@ -424,7 +447,30 @@ pub fn install(app: &tauri::App) {
                 .unwrap();
             wait();
             panel.eval("$('#close').click()").unwrap();
+            let before = position(&pet).unwrap();
             thread::sleep(Duration::from_secs(63));
+            assert_eq!(size(&pet).unwrap(), (384., 432.));
+            thread::sleep(Duration::from_secs(29));
+            assert_eq!(size(&pet).unwrap(), (296., 333.));
+            pet.eval(
+                r#"
+                  if ($('#alarm').hidden) report('FAIL compact alert missing')
+                  $('#confirm-time').click()
+                  requireCheck(!$('#ack').hidden && $('#ack').dataset.kind==='praise' &&
+                    $('#ack .thumb').getBoundingClientRect().width>0 && $('#alarm').hidden &&
+                    JSON.parse(localStorage.getItem('dora-timer-v1')).timer.status==='running',
+                    'one-minute stand reminder stays actionable and restarts after confirmation')
+                "#,
+            )
+            .unwrap();
+            wait();
+            wait();
+            assert_eq!(size(&pet).unwrap(), (256., 288.));
+            let after = position(&pet).unwrap();
+            assert_eq!((before.x, before.y), (after.x, after.y));
+            eprintln!("Stand reminder 256 -> 384 -> 296 -> 256, position restored");
+            tray_action(&handle, "cancel_timer").unwrap();
+            wait();
         }
         pet.eval("report('PASS WebGL, pocket, controls, window size, hide')")
             .unwrap();

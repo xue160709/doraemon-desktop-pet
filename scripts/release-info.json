@@ -1,9 +1,9 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "notes": {
-    "zh": "新增任意门进出动画。开启互动特效后，每次隐藏或显示桌宠，竹蜻蜓和任意门各有 50% 的机会出现。中途改变方向会沿用当前道具。",
-    "en": "With interaction effects on, each departure and return has a 50% chance of using the propeller or the new Anywhere Door. Reversing mid-animation keeps the same prop.",
-    "ja": "どこでもドアで出入りできるようになりました。エフェクトがオンのときは、隠すときも再表示するときも、タケコプターとどこでもドアが半々の確率で登場します。途中で引き返しても道具は変わりません。",
-    "ko": "어디로든 문으로 드나드는 동작을 추가했어요. 상호작용 효과를 켜면 숨기거나 다시 표시할 때마다 대나무 헬리콥터와 어디로든 문이 반반의 확률로 등장해요. 도중에 방향을 바꿔도 같은 도구를 사용해요."
+    "zh": "小剧场新增八种心情和成长记录。哆啦 A 梦会记得和好时你接住的手、一起找过的红叉、演出和回礼。你安慰他、陪他玩的方式，也会影响他下次的眼神和日常动作。想让他下次打开还记得，可以在小剧场开启「情绪记忆」，在本机保留 3～14 天。",
+    "en": "Explore eight moods and see how your friendship grows. Doraemon remembers which hand you held, how you found the red X, a performance and a snack you shared. The way you comfort him and play together shapes his expressions and idle activities. Turn on Shared moments in the theater to keep these memories on this device for 3–14 days.",
+    "ja": "8つの気持ちと成長の記録が加わりました。仲直りで握った手、一緒に探した赤いバツ印、発表会やおやつのお返しをドラえもんが覚えています。慰め方や遊び方によって、次の表情やしぐさも変わります。「思い出を保存」をオンにすると、この端末に3〜14日間残せます。",
+    "ko": "여덟 가지 감정과 성장 기록이 추가됐어요. 도라에몽은 화해할 때 잡아 준 손, 함께 찾은 빨간 X 표시, 공연과 간식을 나눈 일을 기억해요. 어떻게 달래 주고 함께 놀았는지에 따라 다음 표정과 평소 행동도 달라져요. ‘함께한 기억’을 켜면 이 기기에 3~14일 동안 저장돼요."
   }
 }

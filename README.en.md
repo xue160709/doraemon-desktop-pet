@@ -42,7 +42,7 @@ Choose S, M, L or XL. XL defaults to twice L. Adjust it from 1.5× to 3× as scr
 
 ## Stories
 
-Open **Settings → Stories**. Three tabs lead to seven chapters and a bonus story. To try the scene from the second film, turn on **Remember across visits**, open **Half for tomorrow → Share a snack** and leave the bigger piece in his hands. Come back another day and tap him to see what he kept.
+Open **Settings → Stories**. The first three tabs lead to seven chapters and a bonus story. To try the scene from the second film, turn on **Remember across visits**, open **Half for tomorrow → Share a snack** and leave the bigger piece in his hands. Come back another day and tap him to see what he kept.
 
 | Half for tomorrow | A note and a propeller |
 | :---: | :---: |
@@ -56,7 +56,13 @@ Try **Mini show** to join the encore. On the day the snack is first wrapped, cho
 
 In **A note → Type with me**, watch for the last Enter key. Hide your pet from the tray and show it again. Each departure and return independently picks the propeller or the Anywhere Door with equal probability. Your pet winks on return. Reverse the trip halfway and the note stays with your pet. This wordless note lasts until quit. The app never reads what you type.
 
-Memory lasts until quit by default. **Remember across visits** stores only the cue, snack progress and dates on this device. Turn it off to erase the saved copy, or choose **Clear memory** to forget the current session too.
+Open **Stories → Us** to play, spend ten quiet minutes together, find a clue or offer comfort, repeat a familiar game or improvise. Hold the head for 0.65 seconds to pet it. Tap the bell when prompted to praise a move, or choose **Play later** during a duet. After sharing a snack, you can give a piece back that day. **Our bond** shows current mood, the pet's MBTI tendencies and your relationship. Each trait needs activity on three days within a week to start changing. Time away never costs points.
+
+Under **Stories → Us → Moments**, try any of eight feelings. In **Disappointed**, watch how long he waits before lowering his hand. Pat or hold his head, touch his hand, or let him settle on his own. Replaying these moments and comforting him during them leave his traits and bond unchanged.
+
+Memory lasts until quit by default. **Remember across visits** saves the cue, snack progress, dates, personality, bond, seven days of totals and praised moves locally. Existing story-only users can opt in separately with **Save traits and bond too**. Turn off to delete saved data, or clear memory to reset the current session too. Mood and notes stay in the current session.
+
+For memories across restarts, also enable **Shared moments · 3–14 days** under **Remember across visits**. He remembers how you made up, how you comforted him during spontaneous low moods and your preferred idle games for 3 days. Help with a clue and familiar or new games last 7 days. A completed show leaves him more confident for 14 days. Later in each period the effect fades. A returned bite stays with its original wrapper in the story and can prompt a smile for up to a week. Replaying a feeling never teaches him a habit. Turning off shared moments deletes these extra local records while keeping your current session.
 
 ## Timers and computer activity
 
@@ -67,6 +73,8 @@ Open the clock in the panel for a one-off, recurring or scheduled reminder, or a
 | [![Focus length, rounds and two break lengths](previews/guide/plan-en.webp)](previews/guide/plan-en.webp) | [![18 minutes and 15 seconds remaining in the first round](previews/guide/focus-en.webp)](previews/guide/focus-en.webp) |
 
 Start with **25 minutes of focus** and a **5-minute break**. The fourth round ends with a **15-minute break**. All four values are adjustable. Confirm each step to move on. Pausing an action leaves the timer running.
+
+At a break or Pomodoro alert, the pet grows to 150% of its usual size, except in XL. After 30 seconds it settles at about 115% with the alert still visible. Confirm, snooze or cancel to return to normal size.
 
 A thumbs-up acknowledges a break reminder. Snoozing shows a clock and adds five minutes. Interaction sounds and timer sounds have separate switches.
 

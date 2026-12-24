@@ -1,0 +1,253 @@
+{
+  "pass": true,
+  "baseDigest": "81c501e2e14a52f8675fa7741a7db7b4df81626a23d3c7d13903422568dbc1aa",
+  "previousBankVerified": true,
+  "fps": 30,
+  "interpolationHz": 240,
+  "checked": 1208,
+  "expressions": [
+    {
+      "label": "悲伤",
+      "flags": []
+    },
+    {
+      "label": "沮丧",
+      "flags": []
+    },
+    {
+      "label": "无聊",
+      "flags": []
+    },
+    {
+      "label": "焦虑",
+      "flags": []
+    },
+    {
+      "label": "恐惧",
+      "flags": []
+    },
+    {
+      "label": "烦躁",
+      "flags": []
+    },
+    {
+      "label": "失望",
+      "flags": []
+    },
+    {
+      "label": "孤独",
+      "flags": []
+    }
+  ],
+  "samples": [
+    {
+      "id": "Sadness",
+      "pass": true,
+      "frames": 175,
+      "checked": 175,
+      "flags": 0,
+      "markers": 5,
+      "tracks": 47,
+      "bytes": 156016,
+      "maxFloorErrorMm": 0,
+      "maxInterpolatedFloorErrorMm": 0,
+      "maxPlantSlipMm": 0,
+      "minMouthAboveCollarMm": 46.909,
+      "minHandsGapMm": 620.64747,
+      "maxPalmStepMm": 42.49,
+      "nearestPalmSurface": {
+        "part": "Dew",
+        "mm": 0.2986,
+        "side": "L",
+        "frame": 91
+      },
+      "tear": {
+        "part": "Dew",
+        "mm": 0.6616
+      },
+      "sha256": "9ba5a76c390cd5e47aa6e598c8ba758f8f617b2d2a0e491a4f316bc838b98d5f",
+      "problems": []
+    },
+    {
+      "id": "Discouraged",
+      "pass": true,
+      "frames": 139,
+      "checked": 139,
+      "flags": 0,
+      "markers": 4,
+      "tracks": 47,
+      "bytes": 147936,
+      "maxFloorErrorMm": 0,
+      "maxInterpolatedFloorErrorMm": 0.01068,
+      "maxPlantSlipMm": 0.000006,
+      "minMouthAboveCollarMm": 80.872,
+      "minHandsGapMm": 555.35102,
+      "maxPalmStepMm": 7.01,
+      "nearestPalmSurface": {
+        "part": "Blue",
+        "mm": 15.3441,
+        "side": "R",
+        "frame": 68
+      },
+      "sha256": "51d2cc75af364c9c3822bbcaa8e6af17b5cc50bf9a392a74021e436bb3b11b97",
+      "problems": []
+    },
+    {
+      "id": "Bored",
+      "pass": true,
+      "frames": 169,
+      "checked": 169,
+      "flags": 0,
+      "markers": 4,
+      "tracks": 47,
+      "bytes": 148624,
+      "maxFloorErrorMm": 0,
+      "maxInterpolatedFloorErrorMm": 0.00068,
+      "maxPlantSlipMm": 0.000002,
+      "minMouthAboveCollarMm": 151.541,
+      "minHandsGapMm": 620.22064,
+      "maxPalmStepMm": 3.61,
+      "nearestPalmSurface": {
+        "part": "Blue",
+        "mm": 41.5006,
+        "side": "R",
+        "frame": 125
+      },
+      "swingHeightMm": [
+        30.34808,
+        18.44267
+      ],
+      "plantHeightMm": 0,
+      "sha256": "d1583d759cff99851f090068b97a4e48600e5ddc8672708f539a33d9692d0a89",
+      "problems": []
+    },
+    {
+      "id": "Anxious",
+      "pass": true,
+      "frames": 145,
+      "checked": 145,
+      "flags": 0,
+      "markers": 5,
+      "tracks": 47,
+      "bytes": 134156,
+      "maxFloorErrorMm": 0,
+      "maxInterpolatedFloorErrorMm": 0,
+      "maxPlantSlipMm": 0,
+      "minMouthAboveCollarMm": 150.368,
+      "minHandsGapMm": 0.12092,
+      "maxPalmStepMm": 42.84,
+      "nearestPalmSurface": {
+        "part": "Blue",
+        "mm": 26.5556,
+        "side": "L",
+        "frame": 85
+      },
+      "maxRubGapMm": 1.2135,
+      "sha256": "fc600c88627a0e6453af0ef6f8d336237004e6374c777d03d5021e2a8d587130",
+      "problems": []
+    },
+    {
+      "id": "Afraid",
+      "pass": true,
+      "frames": 133,
+      "checked": 133,
+      "flags": 0,
+      "markers": 6,
+      "tracks": 47,
+      "bytes": 136232,
+      "maxFloorErrorMm": 0,
+      "maxInterpolatedFloorErrorMm": 0.55027,
+      "maxPlantSlipMm": 0.000007,
+      "minMouthAboveCollarMm": 103.844,
+      "minHandsGapMm": 628.05898,
+      "maxPalmStepMm": 43.87,
+      "nearestPalmSurface": {
+        "part": "Blue",
+        "mm": 0.5889,
+        "side": "L",
+        "frame": 46
+      },
+      "maxCoverGapMm": 0.5913,
+      "retreatMm": 98.322,
+      "sha256": "fa36d242c7f591481f55ca547da79753e2ccb441787b13780e89db2f30ec1cee",
+      "problems": []
+    },
+    {
+      "id": "Irritated",
+      "pass": true,
+      "frames": 109,
+      "checked": 109,
+      "flags": 0,
+      "markers": 4,
+      "tracks": 47,
+      "bytes": 103820,
+      "maxFloorErrorMm": 0,
+      "maxInterpolatedFloorErrorMm": 0.12632,
+      "maxPlantSlipMm": 0.000002,
+      "minMouthAboveCollarMm": 168.015,
+      "minHandsGapMm": 628.05898,
+      "maxPalmStepMm": 12.24,
+      "nearestPalmSurface": {
+        "part": "Blue",
+        "mm": 43.8757,
+        "side": "L",
+        "frame": 0
+      },
+      "stampHeightMm": [
+        0,
+        0,
+        0
+      ],
+      "sha256": "5aefccad5aa1c676d82409f703cb8c285618a9fe7196cd48622b5eca789111ea",
+      "problems": []
+    },
+    {
+      "id": "Disappointed",
+      "pass": true,
+      "frames": 145,
+      "checked": 145,
+      "flags": 0,
+      "markers": 5,
+      "tracks": 47,
+      "bytes": 120416,
+      "maxFloorErrorMm": 0,
+      "maxInterpolatedFloorErrorMm": 0,
+      "maxPlantSlipMm": 0,
+      "minMouthAboveCollarMm": 126.637,
+      "minHandsGapMm": 621.05172,
+      "maxPalmStepMm": 20.57,
+      "nearestPalmSurface": {
+        "part": "Blue",
+        "mm": 37.2627,
+        "side": "R",
+        "frame": 122
+      },
+      "sha256": "3dc44cdbdac1b7be454427f70fb4084fdf6060e214b311feb64ae2edce74a561",
+      "problems": []
+    },
+    {
+      "id": "Lonely",
+      "pass": true,
+      "frames": 193,
+      "checked": 193,
+      "flags": 0,
+      "markers": 5,
+      "tracks": 47,
+      "bytes": 145804,
+      "maxFloorErrorMm": 0,
+      "maxInterpolatedFloorErrorMm": 0.00414,
+      "maxPlantSlipMm": 0.000037,
+      "minMouthAboveCollarMm": 143.852,
+      "minHandsGapMm": 616.33978,
+      "maxPalmStepMm": 14.7,
+      "nearestPalmSurface": {
+        "part": "Blue",
+        "mm": 33.2363,
+        "side": "R",
+        "frame": 86
+      },
+      "sha256": "680e7cd490d6bc8edb30917954e933802721bbb1e8ad10759a97faff599de900",
+      "problems": []
+    }
+  ]
+}

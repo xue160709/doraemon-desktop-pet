@@ -4,6 +4,7 @@ import {alarmSound,formatTime,limits,plan,remaining} from './timers.js'
 
 export function message(timer,tr=t) {
   const {round,options,stage}=timer
+  if(stage==='reminder' && options.type==='every') return [tr('起来活动一下吧'),tr('这就起来')]
   if(stage==='reminder') return [tr('该休息一下啦'),tr('知道了')]
   if(stage==='focus') return [tr('专注完成'),round===options.rounds?tr('开始长休息'):tr('开始短休息')]
   if(stage==='short') return [tr('休息结束'),tr('继续专注')]
@@ -27,7 +28,7 @@ export function clockPanel(root) {
       <div class="timer-preview"><strong></strong><span></span></div>
       <fieldset id="simple">
         <label>${t('提醒方式')}<select name="type">
-          <option value="once">${t('倒计时')}</option><option value="every">${t('循环提醒')}</option>
+          <option value="once">${t('倒计时')}</option><option value="every">${t('久坐提醒（循环）')}</option>
           <option value="at">${t('指定时刻')}</option>
         </select></label>
         ${field('minutes',t('间隔（分钟）'))}

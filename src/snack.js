@@ -19,12 +19,13 @@ const contacts={
 export const snackTakes=[...new Set([...Object.keys(chain),...Object.values(chain),'SnackGive'])]
 export const nightTakes=['SnackFinish','PaperOpen','PaperSketch','PaperKeep','PaperMap']
 
-export function snackStory(saved,day,save,takes) {
+export function snackStory(saved,day,save,takes,outcome=()=>{}) {
   let item=null,at=Infinity,nightAt=Infinity
   const hasNight=nightTakes.every(id=>takes?.has(id))
   if(saved && Number.isInteger(saved.day) && saved.day<=day &&
      (Object.hasOwn(resume,saved.phase) || ['paperSaved','mapped'].includes(saved.phase))) {
     item={phase:saved.phase,day:saved.day,returned:saved.returned===true}
+    if(saved.phase==='shared' && saved.gifted===true) item.gifted=true
     if(saved.drawn===true) item.drawn=true
     if(saved.watchDay===day) item.watchDay=day
   }
@@ -78,6 +79,12 @@ export function snackStory(saved,day,save,takes) {
       const watched=!fresh && (item?.watchDay===today || (beat.story==='watch' && event==='snack.lift'))
       item={phase,day:today,returned,...(drawn && {drawn:true}),...(watched && {watchDay:today})}
       save()
+      // Only an authored contact can transfer ownership. Getting as far as
+      // the choice or the retract animation never feeds the pet.
+      if(event==='snack.share') outcome(returned?'keptShare':'share')
+      if(event==='snack.finished') outcome('feed')
+      if(event==='map.point') outcome(beat.manual?'map':'autoMap')
+      if(event==='snack.store' && !beat.declined) outcome(beat.story==='watch'?(beat.keep?'keep':'nightWrap'):'wrap')
     }
   }
   function next(beat) {
@@ -99,12 +106,21 @@ export function snackStory(saved,day,save,takes) {
     start,trigger,advance,next,watch,canWatch,
     scheduleWatch(clock,today){if(canWatch(today)) nightAt=Math.min(nightAt,clock+10)},
     canStart:today=>!!first(today),
+    canGive:today=>item?.phase==='shared' && item.day===today && !item.gifted,
+    gifted:()=>item?.gifted===true,
+    giftDay:()=>item?.phase==='shared' && item.gifted?item.day:undefined,
+    give() {
+      if(item?.phase!=='shared' || item.gifted) return
+      item.gifted=true
+      save()
+      outcome('gift')
+    },
     saved:()=>item?{...item}:null,
     phase:()=>item?.phase??null,
     accept(beat,zone,side) {
       if(beat.id!=='SnackOffer') return
       if(beat.story==='watch') {
-        if(zone==='belly' || zone==='hand') return {...beat,id:'SnackRetract',eat:zone==='belly'}
+        if(zone==='belly' || zone==='hand') return {...beat,id:'SnackRetract',eat:zone==='belly',keep:zone==='hand'}
         return
       }
       // His left hand is on the viewer's right. Touching the empty hand

@@ -26,7 +26,7 @@ try {
         }
         if(command==='activity_hooks')return [args.enabled??false,args.source==='codex'?'~/.codex/hooks.json':'~/.claude/settings.json']
         if(command==='login_item')return 'off'
-        if(command==='resize_pet')return 960
+        if(command==='resize_pet')return {limit:960,width:args.display,offset:{x:0,y:0}}
         if(command==='open_activity')throw 'unavailable'
         if(command==='ready_update')return null
       }

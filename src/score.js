@@ -81,15 +81,18 @@ const objects={
   'parcel.appear':'rustle','paper.unseal':'fold','paper.unfold':'fold',
   'paper.empty':'puzzle','paper.draw':'pencil','drawing.offer':'wink','map.point':'tip',
   'door.appear':'swish','door.open':'tip','door.shut':'stamp',
-  'rotor.start':'takeoff',approach:'approach'
+  'rotor.start':'takeoff',approach:'approach',
+  'sad.gather':'sniff','breath.release':'sigh','fear.start':'gasp'
 }
 // The studio marks contact in seconds. A real response interrupts this take
 // and cancels its tentative landing, so the third beat is never heard twice.
 export function sceneScore(scene,ending) {
   const cues=[]
+  let stamps=0
   for(const {at,event,beat,kind,node} of scene.markers) {
     const sound=event==='key.down' ? (kind==='enter'?'enter':node==='Hand_L'?'keyleft':'keyright') :
       event==='tap' ? (beat===1?'step':'tip') :
+      event==='stamp' && scene.id==='Irritated' ? ['stomp','stomp2','stomp3'][stamps++] :
       event==='land' ? (scene.flight?'land':ending==='drop'?'drop':'step') :
       event==='look.down' && ending==='bell' ? 'bell' :
       event==='eyes.close' && ending==='head' ? 'sigh' :

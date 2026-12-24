@@ -11,17 +11,24 @@ const scripts={
   sulking:[['Sulk'],['Curious',20],['Relief']],
   reconcile:[['Bashful'],['Moved']],
   quiet:[['Nod'],['Relief']],
+  routine:[['March'],['Nod']],
+  invent:[['Curious'],['Spin']],
+  practical:[['LookAround'],['Explain']],
+  affectionate:[['Bashful'],['Kiss']],
+  company:[['QuietCompany'],['Wink']],
+  greeting:[['Recognize'],['Wave'],['Wink']],
+  welcome:[['Recognize'],['Bashful']],
   focus:[['Nod']],
   reminder:[['Curious',12],['Wave']],
   done:[['Cheer'],['Relief']],
   finish:[['Cheer'],['Proud'],['Bow']],
   back:[['Wave'],['Nod']]
 }
-export function director(random=Math.random) {
+export function director(random=Math.random,feel,memories) {
   let clock=0, readyAt=0, last='', world=null, timer=null, sensitiveUntil=0
-  let nextDaydream=0, lastApp=null, lastSocial=-Infinity
+  let nextDaydream=0, lastApp=null, lastSocial=-Infinity, finishedRoutine=false
   const threads=new Map()
-  function rest() { nextDaydream=clock+33+random()*27 }
+  function rest() { nextDaydream=clock+(33+random()*27)*(feel?.pace??1) }
   rest()
   function queue(thread,name,priority,delay=0,ttl=40) {
     threads.set(thread,{thread,name,priority,index:0,next:clock+delay,expires:clock+delay+ttl})
@@ -36,7 +43,11 @@ export function director(random=Math.random) {
       return
     }
     if(sample.woke || sample.returned) {
-      queue('environment','hello',4,1,20)
+      finishedRoutine=false
+      const [familiar,,bond]=feel?.bond??[]
+      const hello=familiar>=20 && bond>=20 && feel.weight('welcome')>0?
+        feel.choose(['welcome','greeting']):'hello'
+      queue('environment',hello,4,1,20)
     } else if(sample.screenChanged) {
       queue('environment','curious',2,2,15)
     } else if(sample.plugged || sample.reconnected || (before?.busy && !sample.busy)) {
@@ -53,6 +64,7 @@ export function director(random=Math.random) {
     if(sample.passive) threads.delete('leisure')
   }
   function interaction(angry=false,managed=false) {
+    finishedRoutine=false
     threads.delete('leisure')
     if(managed) {
       sensitiveUntil=0
@@ -84,17 +96,39 @@ export function director(random=Math.random) {
     clock+=dt
     for(const [key,item] of threads) if(item.expires<clock) threads.delete(key)
   }
-  function pick(hour,panelOpen) {
+  function pick(hour,panelOpen,beside=false,privatePlay=null,allowMemory=true) {
     const focusing=timer?.stage==='focus' && timer.status==='running'
     if(world?.quiet) return
-    if(!panelOpen && !world?.passive && !focusing && !world?.resting &&
+    if(!panelOpen && !beside && !world?.passive && !focusing && !world?.resting &&
        !world?.conserve && !world?.work && timer?.status!=='due' &&
        clock>=nextDaydream && !threads.has('leisure')) {
       const tired=hour>=23 || hour<7
       const pool=tired?['sleepy','quiet','shy']:['curious','shy','cheerful','sleepy']
-      const choices=pool.filter(n=>n!==last)
-      const name=choices[Math.floor(random()*choices.length)]
+      if(feel) {
+        const [,trust,bond]=feel.bond
+        if(!tired) {
+          pool.push('routine','invent','practical','quiet')
+          if(trust>=60 && bond>=35 && !feel.conflict) pool.push('affectionate')
+          // Rare, self-contained memories. Neither absence nor dismissing
+          // an invitation, a notification or a reminder is negative evidence.
+          if(privatePlay && !threads.size && clock>=readyAt) {
+            if(finishedRoutine) pool.push('Bored')
+            if(privatePlay.ending && bond>=20 && trust>=35) pool.push('Lonely')
+          }
+        }
+        if(trust>=35) pool.push('company')
+      }
+      const choices=pool.filter(n=>n!==last && (!feel || feel.weight(n)>0))
+      const preference=allowMemory && !feel?.conflict && memories?.preference('leisure')
+      const name=feel?feel.choose(choices,'routine',false,preference):choices[Math.floor(random()*choices.length)]
+      finishedRoutine=false
+      if(name==='Bored' || name==='Lonely') {
+        last=name
+        rest()
+        return {id:name,thread:'feeling',story:'feeling',source:name==='Bored'?'routine':'memory'}
+      }
       queue('leisure',name,0)
+      if(preference && name===preference.id) threads.get('leisure').preference=preference
       last=name
       rest()
     }
@@ -102,6 +136,7 @@ export function director(random=Math.random) {
     const pending=[...threads.values()].filter(item=>{
       if(item.playing || item.next>clock) return false
       if(item.thread==='timer') return true
+      if(beside || (feel?.conflict && ['leisure','interest','environment'].includes(item.thread))) return false
       if(clock<readyAt || panelOpen || focusing || timer?.status==='due' || world?.passive) return false
       if((world?.work || world?.resting || world?.conserve) && item.thread!=='environment') return false
       return item.thread!=='environment' || clock-lastSocial>3
@@ -109,6 +144,10 @@ export function director(random=Math.random) {
     const item=pending[0]
     if(!item) return
     const [id,face=-1]=scripts[item.name][item.index]
+    if(item.preference) {
+      if(allowMemory) memories.show(item.preference)
+      delete item.preference
+    }
     item.playing=true
     return {id,face,thread:item.thread,story:item.name,item}
   }
@@ -117,9 +156,13 @@ export function director(random=Math.random) {
     const current=threads.get(beat.thread)
     if(!current || current!==beat.item) return
     current.playing=false
-    if(completed && ++current.index===scripts[current.name].length) threads.delete(beat.thread)
+    if(completed && ++current.index===scripts[current.name].length) {
+      if(current.name==='routine') finishedRoutine=true
+      threads.delete(beat.thread)
+    }
     else current.next=readyAt
   }
-  function reset() { threads.clear();sensitiveUntil=0;rest() }
-  return {observe,interaction,timing,advance,pick,release,rest,reset}
+  function quiet() { finishedRoutine=false;threads.delete('leisure');threads.delete('interest');rest() }
+  function reset() { finishedRoutine=false;threads.clear();sensitiveUntil=0;rest() }
+  return {observe,interaction,timing,advance,pick,release,rest,quiet,reset}
 }

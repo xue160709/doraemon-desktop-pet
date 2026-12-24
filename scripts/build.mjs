@@ -3,6 +3,7 @@ import { cp, mkdir, readFile, readdir, writeFile, copyFile, unlink } from 'node:
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { feelings, firstFeelingFace } from '../src/feelings.js'
 
 const {version}=JSON.parse(await readFile('package.json','utf8'))
 const dir = resolve('assets')
@@ -15,7 +16,11 @@ const {outputFiles} = await build({
   stdin:{ contents:`
     import { motions, motionGroups } from './motions.js'
     import { expressions, expressionGroups } from './face-rig.js'
+    import { affectMotions, affectExpressions } from './affect.js'
+    import { negativeMotions, negativeExpressions } from './affect/negative.js'
     export default {
+      affect: [...affectMotions,...negativeMotions].map(({id,label,duration,poster,view=[0,0,4.5],markers=[]})=>({id,label,duration,poster,view,markers})),
+      affectFaces: [...affectExpressions,...negativeExpressions].map(([label,face])=>({label,face})),
       moves: motions.map(({id,label,duration,poster,view})=>({id,label,duration,poster,view})),
       faces: expressions.map(([label])=>label), motionGroups, expressionGroups
     }`, resolveDir:resolve(dir,'rig') },
@@ -88,6 +93,42 @@ for(const {label,at,face} of sing.expressions) {
   catalog.faces.push(label)
 }
 await cp('assets/story','dist/story',{recursive:true})
+// Private story takes share the supplied skeleton without renumbering the
+// public action grid, pinned faces or the three singing mouth positions.
+assert.equal(catalog.faces.length+6,firstFeelingFace)
+assert.deepEqual(catalog.affectFaces.map(x=>x.label),['舒服','气消一半','专心听','认出你','小失落','思考',...feelings.map(f=>f.label)])
+const faceKeys=Object.keys(catalog.affectFaces[0].face).sort()
+for(const {label,face} of catalog.affectFaces) {
+  assert.deepEqual(Object.keys(face).sort(),faceKeys,label)
+  assert.ok(Object.values(face).every(Number.isFinite),label)
+}
+assert.deepEqual(catalog.affect.slice(0,8).map(m=>m.id).sort(),
+  ['InviteSoft','MakePeace','NuzzleL','NuzzleR','PointClue','QuietCompany','ReceiveGift','Recognize'])
+assert.deepEqual(catalog.affect.slice(8).map(m=>[m.id,m.label]),feelings.map(f=>[f.id,f.label]))
+for(const {next} of feelings) for(const id of next) assert.ok(catalog.moves.some(m=>m.id===id),id)
+await mkdir('dist/story/affect',{recursive:true})
+for(const scene of catalog.affect) {
+  assert.ok(!ids.has(scene.id) && scene.duration>0)
+  assert.ok(scene.poster>0 && scene.poster<1,scene.id)
+  for(const [i,m] of scene.markers.entries())
+    assert.ok(m.event && m.at>=0 && m.at<=scene.duration && (!i || m.at>=scene.markers[i-1].at),scene.id)
+  ids.add(scene.id)
+  scene.file='affect/'+scene.id+'.glb'
+  const bytes=await readFile(resolve(dir,'rig/affect/baked',scene.id+'.glb'))
+  const source=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  assert.equal(source.animations[0].name,scene.id)
+  const {extras,samplers}=source.animations[0]
+  assert.equal(extras.label,scene.label)
+  assert.deepEqual(extras.markers,scene.markers,scene.id+' 的动作标记与目录不一致')
+  assert.ok(Math.abs(source.accessors[samplers[0].input].max[0]-scene.duration)<.001,scene.id)
+  if(feelings.some(f=>f.id===scene.id)) assert.ok(scene.markers.length && scene.markers.at(-1).at>scene.poster*scene.duration,scene.id)
+  assert.deepEqual(bindings(source,source.animations[0]),rig,'互动动作绑定不一致 '+scene.id)
+  if(scene.id==='ReceiveGift') {
+    scene.contact=scene.markers.find(m=>m.event==='gift.receive')?.at
+    assert.ok(scene.contact>0 && scene.contact<scene.duration)
+  }
+  await writeFile(resolve('dist/story',scene.file),bytes)
+}
 await writeFile('dist/pet.glb',glb)
 await writeFile('dist/catalog.json',JSON.stringify(catalog))
 for(const f of ['index.html','panel.html','portrait.png']) await copyFile('src/'+f,'dist/'+f)
@@ -112,4 +153,4 @@ if(serve) {
     if(!outputs.has(path)) await unlink(path)
   }
 }
-console.log(`已接入 ${catalog.moves.length} 段动作、${catalog.faces.length} 种表情、${catalog.scenes.length} 段剧情动作、${catalog.props.length} 件道具。`)
+console.log(`已接入 ${catalog.moves.length} 段动作、${catalog.faces.length} 种表情、${catalog.scenes.length} 段剧情动作、${catalog.affect.length} 段互动动作、${catalog.affectFaces.length} 种互动表情、${catalog.props.length} 件道具。`)

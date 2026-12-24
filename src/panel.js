@@ -7,19 +7,23 @@ import {waiting} from './activity.js'
 import {systemPanel} from './system-panel.js'
 import { dispatch, native, desktop, on, pocket } from './bridge.js'
 import { defaults, widths } from './behavior.js'
+import {feelings} from './feelings.js'
 import {lang,t} from './locale.js'
 import {catalogs,languages,preference} from './i18n.js'
 const original=__CATALOG__
 const [labels,faces,motionGroups,expressionGroups]=catalogs[lang]?.map(group=>group.split('|')) ??
   [null,original.faces,original.motionGroups,original.expressionGroups]
 const moves=original.moves.map((move,i)=>({...move,label:labels?.[i]??move.label}))
-const sceneNames={Sing:t('拿麦唱歌'),TapWait:t('等你接拍'),PatWait:t('等你摸头'),SulkPeek:t('悄悄回头'),
+const sceneNames={...Object.fromEntries(feelings.map(({id,label})=>[id,t(label)])),
+  NuzzleL:t('蹭蹭手'),NuzzleR:t('蹭蹭手'),QuietCompany:t('安静陪伴'),
+  MakePeace:t('和好啦'),PointClue:t('找线索'),InviteSoft:t('招招手'),Recognize:t('认出你'),
+  ReceiveGift:t('接过点心'),Sing:t('拿麦唱歌'),TapWait:t('等你接拍'),PatWait:t('等你摸头'),SulkPeek:t('悄悄回头'),
   HandRetry:t('伸出右手'),HandRetryL:t('伸出左手'),
   SnackTake:t('掏出点心'),SnackSplit:t('分成两半'),SnackTaste:t('尝一小口'),SnackOffer:t('递给你'),
   SnackGive:t('分给你啦'),SnackRetract:t('轻轻收回'),SnackStow:t('包好留着'),SnackOpen:t('拆开纸包'),
   PaperBlank:t('空包装纸'),PaperFold:t('折好纸'),PaperOpen:t('有圆印的空纸'),PaperSketch:t('画两块点心'),
   PaperKeep:t('收好画纸'),PaperMap:t('摊开地图'),SnackFinish:t('吃掉最后一口'),Typing:t('认真打电脑')}
-const takes=new Map(original.scenes.map(row=>[row.id,{...row,label:sceneNames[row.id]??row.label}]))
+const takes=new Map([...original.scenes,...original.affect].map(row=>[row.id,{...row,label:sceneNames[row.id]??row.label}]))
 const repository='https://github.com/xue160709/doraemon-desktop-pet'
 const paths={
   mic:'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8',
@@ -280,6 +284,7 @@ function paint() {
 }
 function sync() { dispatch('sync',screen==='library' && !controls.hidden) }
 function navigate(next) {
+  if(next==='story-page' || screen==='story-page') dispatch('watchGrowth',next==='story-page')
   screen=next
   for(const id in screenEls) screenEls[id].hidden=id!==next
   footerEl.hidden=next!=='library'

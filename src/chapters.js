@@ -21,11 +21,11 @@ export const canPerform=(world,timer)=>canJoin(world,timer) &&
 // 01 and 06 share one learned ending. 04 has its own clock, and can change
 // who gets the next last beat. Each proposal owns a particular pending item:
 // an interruption cannot accidentally finish a newer item in the same slot.
-export function chapters({read,write,today=localDay,hour=()=>new Date().getHours()}={},remember=false,hasSnack=false,takes) {
+export function chapters({read,write,today=localDay,hour=()=>new Date().getHours()}={},remember=false,hasSnack=false,takes,outcome=()=>{}) {
   let clock=0, nextDayCheck=0, day=today()
   const saved=remember?read?.():null
   let duet=restoreDuet(saved?.version===1?saved.duet:null,day)
-  const snack=hasSnack?snackStory(saved?.version===1?saved.snack:null,day,persist,takes):null
+  const snack=hasSnack?snackStory(saved?.version===1?saved.snack:null,day,persist,takes,outcome):null
   let rhythm=null, peace=null, promise=null, lastAttempt=-Infinity, nextInvite=0
   let answersToday=0, showAt=Infinity
   const recallDue=()=>duet && day>duet.day && duet.asked!==day
@@ -98,14 +98,22 @@ export function chapters({read,write,today=localDay,hour=()=>new Date().getHours
     return {thread:'chapter',story:rhythm.story,item:rhythm,manual,
       id:recall==='head' && !self?'PatWait':'TapWait',recall:recall||null,self}
   }
-  function pick() {
+  function pick(quiet=false,preferRhythm=false,beckon=false) {
     if(peace) {
       if(clock<peace.at) return
-      return peace.phase==='peek'?{thread:'chapter',story:'peace',id:'SulkPeek',item:peace}:hand('R')
+      return peace.phase==='peek'?{thread:'chapter',story:'peace',id:'SulkPeek',item:peace}:hand(peace.preferredSide??'R')
     }
+    if(quiet) return
+    const ready=rhythm && clock>=rhythm.at && clock>=nextInvite
+    function ask() {
+      const next=invite()
+      if(!beckon || next.self || promise || !takes.has('InviteSoft')) return next
+      return {...next,id:'InviteSoft',intro:true}
+    }
+    if(ready && preferRhythm && rhythm.story==='yesterday') return ask()
     const pastry=snack?.start(clock,day)
     if(pastry) return pastry
-    if(rhythm && clock>=rhythm.at && clock>=nextInvite) return invite()
+    if(ready) return ask()
     if(!rhythm && clock>=showAt) return show()
   }
   function learn(zone) {
@@ -127,22 +135,33 @@ export function chapters({read,write,today=localDay,hour=()=>new Date().getHours
     refreshDay()
     if(beat?.story==='snack' || beat?.story==='watch') return within?snack?.accept(beat,zone,side):undefined
     if(within && beat?.item===rhythm && rhythm && !beat.self && answers.includes(zone)) {
+      const result=beat.story==='show'?'encore':duet?.other===zone?'newCode':
+        beat.story==='yesterday'?(duet?.ending===zone?'recall':'change'):
+          ({head:'beatHead',bell:'beatBell',drop:'beatDrop'})[zone]
       learn(zone)
+      outcome(result)
       rhythm=promise=null
       lastAttempt=clock
-      nextInvite=clock+600
-      if(beat.story==='show') return {id:'Cheer'}
+      nextInvite=clock+(beat.manual?600:1200)
+      if(beat.story==='show') return {id:'Cheer',praisable:true}
       if(++answersToday===2) showAt=clock+180
       return {id:zone==='head'?'Bashful':zone==='drop'?'Balance':'Cheer'}
     }
     if(peace && (zone==='head' || zone==='hand')) {
-      if(zone==='hand' && peace.phase==='peek') {
+      // A side picked by the user before the automatic offer wins. Once the
+      // offer is actually on screen, only that hand in its window counts.
+      if(zone==='hand' && (peace.phase==='peek' || (peace.waiting && beat?.item!==peace))) {
         peace={phase:'hand',at:clock,expires:clock+30}
+        outcome('reach')
         return hand(side)
       }
       if(zone==='hand' && (!within || beat?.item!==peace || side!==beat.side)) return
       settle('user')
-      return {id:zone==='head'?'Bashful':'Moved'}
+      outcome(zone==='head'?'soothe':'reconcile',side)
+      // Taking an outstretched hand is already face to face. Only turn
+      // around when comforted while still turned away.
+      if(zone==='head' && takes.has('MakePeace')) return {id:'MakePeace',thread:'together',story:'mend'}
+      return {id:zone==='head'?'Bashful':'Moved',thread:'together',story:'reunited'}
     }
   }
   function finish(beat,completed) {
@@ -155,12 +174,14 @@ export function chapters({read,write,today=localDay,hour=()=>new Date().getHours
     if(beat.item===peace && peace) {
       if(!completed) {peace.at=clock+8;return}
       if(peace.phase==='peek') {
-        peace={phase:'hand',at:clock+15,expires:clock+50}
-      } else settle('pet')
+        peace={phase:'hand',at:clock+15,expires:clock+50,waiting:true,preferredSide:peace.preferredSide}
+      } else {settle('pet');outcome('settle')}
     } else if(beat.item===rhythm && rhythm) {
+      if(beat.intro && completed) return
       // No solo, shared ending or daily recall is credited on cancellation.
       if(!completed) {rhythm.at=clock+45;return}
-      nextInvite=clock+600
+      outcome('solo')
+      nextInvite=clock+(beat.manual || beat.self?600:1800)
       lastAttempt=clock
       if(beat.story==='yesterday' && duet) {
         duet={...duet,asked:day}
@@ -174,6 +195,7 @@ export function chapters({read,write,today=localDay,hour=()=>new Date().getHours
   }
   function next(beat) {
     if(!beat) return
+    if(beat.intro) return beat.item===rhythm?invite():undefined
     if(['snack','watch','map'].includes(beat.story)) {
       const take=snack.next(beat)
       if(take || beat.story!=='map') return take
@@ -203,6 +225,19 @@ export function chapters({read,write,today=localDay,hour=()=>new Date().getHours
     persist()
   }
   return {advance,refreshDay,trigger,upset,pick,invite,respond,finish,reset,clear,lateFocus,show,next,
+    upsetPending:()=>!!peace,
+    pendingRecall:()=>rhythm?.story==='yesterday' && !!recallDue(),
+    canGive:()=>snack?.canGive(day)??false,
+    gifted:()=>snack?.gifted()??false,
+    giftDay:()=>snack?.giftDay(),
+    give:()=>snack?.give(),
+    decline(beat) {
+      if(!rhythm || beat?.item!==rhythm || beat.self) return false
+      rhythm=promise=null
+      lastAttempt=clock
+      nextInvite=clock+1800
+      return true
+    },
     startSnack(){refreshDay();return snack?.start(clock,day,true)},
     watch(){refreshDay();return snack?.watch(day,true)},
     canWatch:()=>snack?.canWatch(day)??false,

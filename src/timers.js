@@ -50,7 +50,7 @@ export function timerStep(timer,op,now,settings) {
   if(op==='pause' && status==='running') return {...timer,status:'paused',left:remaining(timer,now)}
   if(op==='resume' && status==='paused') return {...timer,status:'running',end:now+timer.left}
   if(status!=='due') return timer
-  if(op==='snooze') return run(p,stage,round,now,5*minute)
+  if(op==='snooze') return {...run(p,stage,round,now,5*minute),snoozed:true}
   if(op!=='confirm') return timer
   if(stage==='focus') return run(p,round===p.rounds?'long':'short',round,now)
   if(stage==='short') return run(p,'focus',round+1,now)
@@ -66,7 +66,7 @@ export function restoreTimer(value,now) {
      !Number.isInteger(duration) || duration<1 || duration>27*60*minute ||
      (status==='paused' && (!Number.isInteger(left) || left<=0 || left>duration)) ||
      !(p.type==='pomodoro' ? ['focus','short','long'].includes(stage) : stage==='reminder')) return null
-  return timerStep({options:p,stage,round,end,duration,status,left},'tick',now)
+  return timerStep({options:p,stage,round,end,duration,status,left,...(value.snoozed===true?{snoozed:true}:{})},'tick',now)
 }
 
 export function alarmSound(timer) {

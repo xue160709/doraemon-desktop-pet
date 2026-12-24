@@ -1,24 +1,28 @@
+import {applyAffectProp} from '../assets/rig/affect.js'
 import {doorMask} from '../assets/story/door-mask.mjs'
 import {micBridge} from './singing.js'
 import {lazySampler} from './sampler.js'
+import {feelingFace,firstFeelingFace} from './feelings.js'
+import {memoryFace} from './memory-cues.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { studioLight, finish, trackLights, floorLight } from '../assets/rig/light.js'
 import { floorSolver } from '../assets/rig/ground.js'
-import { faceDriver, expressions } from '../assets/rig/face-rig.js'
+import { faceDriver, expressions, faceNames } from '../assets/rig/face-rig.js'
 import { neckLift } from '../assets/rig/normals.js'
 import { px } from '../assets/rig/geometry.mjs'
 
 const { sin, PI } = Math
 const { degToRad, clamp, smoothstep, damp } = T.MathUtils
-const { moves, scenes, props } = __CATALOG__
-const facePresets = [...expressions.map(([,params])=>params), ...scenes.find(s=>s.id==='Sing').expressions.map(e=>e.face)]
+const { moves, props, affectFaces } = __CATALOG__
+const scenes=[...__CATALOG__.scenes,...__CATALOG__.affect]
+const facePresets = [...expressions.map(([,params])=>params), ...scenes.find(s=>s.id==='Sing').expressions.map(e=>e.face), ...affectFaces.map(e=>e.face)]
 const HEIGHT = 1.76, SIDE_YAW = { Run: 48, Kick: 36, March: 25, Bow: -21 }
 
-function poseSnapshot(model) {
+function poseSnapshot(model,only) {
   const bones = [], surfaces = []
   model.traverse(n => {
-    if (n.isBone) bones.push({ n, p: new T.Vector3(), q: new T.Quaternion(), s: new T.Vector3() })
+    if (n.isBone && (!only || only.includes(n.name))) bones.push({ n, p: new T.Vector3(), q: new T.Quaternion(), s: new T.Vector3() })
     if (n.morphTargetInfluences) surfaces.push({ dst: n.morphTargetInfluences, src: new Float32Array(n.morphTargetInfluences.length) })
   })
   return {
@@ -84,6 +88,33 @@ export async function stage(canvas) {
   }))
 
   const restPose = poseSnapshot(model), transition = poseSnapshot(model)
+  const authoredFace=poseSnapshot(model,faceNames)
+  const marker=(id,event)=>takes.get(id).move.markers.find(m=>m.event===event).at
+  const askAt=marker('PointClue','map.ask'),emptyAt=marker('PaperOpen','paper.empty'),drawAt=marker('PaperSketch','paper.draw')
+  // Keep the hands, paper and landing on their authored trajectories. Only
+  // shade the face after the event occurs, then blend back before the reply.
+  function storyExpression(state,move) {
+    const t=state.elapsed
+    const {cause,feeling}=state.affect??{}
+    const preset=facePresets[feelingFace(feeling)]
+    if(!preset) return
+    let w=0
+    if(cause==='stage' && move.id==='Jump') {
+      w=.78*smoothstep(t,0,.22)*(1-smoothstep(t,1.05,move.duration))
+      if(state.stageEase) w*=1-smoothstep(t,state.stageEase,state.stageEase+.52)
+    }
+    if(cause==='clue' && move.id==='PointClue')
+      w=.78*smoothstep(t,askAt,askAt+.32)*(1-smoothstep(t,move.duration-.48,move.duration))
+    if(cause==='emptyPaper') {
+      if(move.id==='PaperOpen') w=.9*smoothstep(t,emptyAt,move.duration)
+      if(move.id==='PaperSketch') w=.9*(1-smoothstep(t,drawAt,drawAt+.55))
+    }
+    if(w>0) {
+      authoredFace.save()
+      face(preset,neckLift(bones.Head.quaternion))
+      authoredFace.mix(1-w)
+    }
+  }
   clips[moves.findIndex(m => m.id === 'Wave')](0); restPose.save()
 
   const objects = props.map((row, i) => {
@@ -103,6 +134,7 @@ export async function stage(canvas) {
   const snack = objects[props.findIndex(p => p.id === 'Dorayaki')]?.object
   const rotor = objects.find(p => p.id === 'Copter')?.object.getObjectByName('Spin')
   const ray = new T.Raycaster(), rayPt = { x: 0, y: 0 }, pixel = new Uint8Array(4), gl = renderer.getContext()
+  const softFace = {}, defaults=Object.keys(expressions[0][1])
   const idleFace = { blinkL: 0, blinkR: 0, arc: .55, open: .105, lookX: 0, lookY: 0, iris: .1 }
   const fbFace = { blinkL: 0, blinkR: 0, arc: 1, lookX: 0, lookY: 0, iris: .32, open: .09, smile: .82, width: -.29, blush: 0 }
   const local = new T.Vector3(), projected = { x: 0, y: 0 }
@@ -119,12 +151,18 @@ export async function stage(canvas) {
     camera.updateProjectionMatrix(); hitX = -1
   }
   resize()
-  new ResizeObserver(resize).observe(canvas)
+  new ResizeObserver(()=>{
+    if (canvas.clientWidth === width && canvas.clientHeight === h) return
+    resize()
+    // Resizing clears the WebGL buffer after the frame callback. Repaint
+    // the current pose immediately, including during paused reminders.
+    renderer.render(scene, camera)
+  }).observe(canvas)
 
   function draw(state, clock, dt, point, applyRotor, mouth) {
     const playing = state.mode === 'playing', asleep = state.mode === 'sleep', held = state.mode === 'drag'
     const expression = state.chapter || state.scene ? -1 : state.face >= 0 ? state.face : state.storyFace
-    const key = state.serial + '/' + expression
+    const key = state.serial + '/' + expression + '/' + (state.mode==='idle' && expression<0?state.idleFace:'')
     const entering = key !== prevKey
     if (entering) {
       if ((state.scene === 'FlyIn' || state.scene === 'DoorIn') && state.elapsed === 0) blend = yaw = 0
@@ -150,6 +188,8 @@ export async function stage(canvas) {
         object.scale.setScalar(smoothstep(state.elapsed, 0, .22) * (1 - smoothstep(state.elapsed, d - .22, d)))
       }
     }
+    if (state.scene==='ReceiveGift' || state.scene==='PointClue')
+      applyAffectProp(state.scene,clamp(state.elapsed/take.move.duration,0,1),objects)
     if (applyRotor && rotor) applyRotor(rotor)
     offered = state.scene === 'SnackOffer'
     const move = take?.move ?? moves[state.index]
@@ -157,6 +197,15 @@ export async function stage(canvas) {
 
     if (playing) {
       (take?.sample ?? clips[state.index])(state.elapsed,bridge)
+      if(state.affect?.feeling) storyExpression(state,move)
+      if(state.memoryCue && state.face<0 && !state.activity?.notice) {
+        const glance=memoryFace(state.memoryCue,state.elapsed)
+        if(glance) {
+          authoredFace.save()
+          face({...facePresets[glance.index],...glance.params},neckLift(bones.Head.quaternion))
+          authoredFace.mix(1-glance.weight)
+        }
+      }
       if (mouth && state.scene==='Sing') face.mouth(mouth,neckLift(bones.Head.quaternion))
       if (state.scene==='Sing') {
         face.smoothMouth(entering || (state.manual && !mouth) ? 1 : state.paused ? 0 : 1-Math.exp(-Math.min(dt,.04)/.045))
@@ -191,7 +240,27 @@ export async function stage(canvas) {
       else if (expression < 0) {
         idleFace.blinkL = idleFace.blinkR = 1 - smoothstep(Math.abs(clock - nextBlink), .012, .109)
         idleFace.open = .105 + .025 * breath; idleFace.lookX = .78 * eyeX; idleFace.lookY = .8 * eyeY + .04
-        face(idleFace, 0)
+        const preset=facePresets[state.idleFace]
+        if(!preset) face(idleFace,0)
+        else {
+          // Never freeze the authored smile, closed eyelids or gaze. Keep
+          // tracking and the natural blink clock alive between reactions.
+          const after=state.idleFace>=firstFeelingFace
+          const mix=after?.34:state.idleFace>=35?.84:.62
+          for(const name of defaults) softFace[name]=T.MathUtils.lerp(idleFace[name]??expressions[0][1][name],preset[name],mix)
+          softFace.blinkL=Math.max(idleFace.blinkL,softFace.blinkL)
+          softFace.blinkR=Math.max(idleFace.blinkR,softFace.blinkR)
+          softFace.lookX=clamp(.72*idleFace.lookX+.55*preset.lookX,-1,1)
+          softFace.lookY=clamp(.72*idleFace.lookY+.55*preset.lookY,-1,1)
+          if(after) {
+            // The clip already wiped the tears and relaxed the brows. Leave
+            // a glance, not another cry, gasp or scowl, at the hand-off.
+            softFace.tears=softFace.brow=softFace.bias=0
+            softFace.open=Math.min(.09,softFace.open)
+            softFace.smile=Math.min(.46,softFace.smile)
+          }
+          face(softFace,0)
+        }
       }
     }
     if (expression >= 0 && !asleep && !held) face(facePresets[expression], neckLift(bones.Head.quaternion))

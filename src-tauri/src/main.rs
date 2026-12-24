@@ -67,6 +67,18 @@ impl Area {
             y: p.y.clamp(self.top, self.top.max(self.bottom - h)),
         }
     }
+    // The camera projects the ground at about 95% of the canvas height.
+    fn anchored(&self, p: Point, old: f64, width: f64) -> Point {
+        let delta = old - width;
+        self.fit(
+            Point {
+                x: (p.x + delta * 0.5).round(),
+                y: (p.y + delta * 1.125 * 0.95).round(),
+            },
+            width,
+            width * 1.125,
+        )
+    }
     fn launch_position(&self, saved: Option<Point>, w: f64, h: f64) -> Point {
         self.fit(
             saved.unwrap_or(Point {
@@ -186,9 +198,10 @@ fn show_pet(app: &AppHandle) -> Result<()> {
 fn home(app: AppHandle) -> Result<()> {
     let pet = window(&app, "pet")?;
     let (w, h) = size(&pet)?;
-    let p = area(&pet, true)?.launch_position(None, w, h);
+    let screen = area(&pet, true)?;
+    let p = screen.launch_position(None, w, h);
     move_to(&pet, p)?;
-    remember(&pet, p)?;
+    remember_move(&pet, p, w, screen, true)?;
     show_pet(&app)?;
     place_panel(&app)?;
     app.emit_to("pet", "monitor-changed", ()).map_err(err)
@@ -203,10 +216,43 @@ fn launch_size() -> Option<u32> {
         _ => None,
     })
 }
+// Keep the unzoomed rectangle even when the enlarged window hits a screen
+// edge. Reversing the clamped move would otherwise drift on every reminder.
+#[derive(Default)]
+struct AlarmAnchor(std::sync::Mutex<Option<(Point, f64)>>);
+
+#[derive(Serialize)]
+struct Layout {
+    limit: u32,
+    width: f64,
+    offset: Point,
+}
+
+fn remember_move(win: &WebviewWindow, p: Point, width: f64, a: Area, home: bool) -> Result<()> {
+    let anchor = win.state::<AlarmAnchor>();
+    let mut normal = anchor.0.lock().unwrap();
+    let saved = if let Some((ref mut origin, base)) = *normal {
+        *origin = if home {
+            a.launch_position(None, base, base * 1.125)
+        } else {
+            a.anchored(p, width, base)
+        };
+        *origin
+    } else {
+        p
+    };
+    remember(win, saved)
+}
+
 #[tauri::command]
-fn resize_pet(app: AppHandle, width: u32, initial: bool) -> Result<u32> {
+fn resize_pet(app: AppHandle, width: u32, display: u32, initial: bool) -> Result<Layout> {
     if ![192, 256, 320].contains(&width) && !((480..=960).contains(&width) && width % 16 == 0) {
         return Err("Invalid pet size".into());
+    }
+    if display != width
+        && (width > 320 || display < width || display > width * 3 / 2 || display % 8 != 0)
+    {
+        return Err("Invalid reminder size".into());
     }
     let pet = window(&app, "pet")?;
     let (a, saved) = if initial {
@@ -215,35 +261,48 @@ fn resize_pet(app: AppHandle, width: u32, initial: bool) -> Result<u32> {
         (area(&pet, false)?, None)
     };
     let limit = a.width_limit();
-    let w = width.min(limit) as f64;
+    let base = width.min(limit) as f64;
+    let w = display.min(limit) as f64;
     let h = w * 1.125;
-    // The OS may not have committed a set_size call by the time the next
-    // outer_size query runs. Always fit with the requested dimensions.
-    let next = if initial {
-        a.launch_position(saved, w, h)
+    let anchor = app.state::<AlarmAnchor>();
+    let previous = *anchor.0.lock().unwrap();
+    let (origin, changed) = if initial {
+        (a.launch_position(saved, base, base * 1.125), false)
     } else {
-        let p = position(&pet)?;
-        let (old_w, old_h) = size(&pet)?;
-        a.fit(
+        let (p, old) = match previous {
+            Some(rect) => rect,
+            None => (position(&pet)?, size(&pet)?.0),
+        };
+        // Manual changes keep the existing bottom-centre resize behaviour.
+        let normal = a.fit(
             Point {
-                x: p.x + (old_w - w) * 0.5,
-                y: p.y + old_h - h,
+                x: p.x + (old - base) * 0.5,
+                y: p.y + (old - base) * 1.125,
             },
-            w,
-            h,
-        )
+            base,
+            base * 1.125,
+        );
+        (normal, old != base)
     };
+    let next = a.anchored(origin, base, w);
     pet.set_size(LogicalSize::new(w, h)).map_err(err)?;
     move_to(&pet, next)?;
-    if !initial {
-        remember(&pet, next)?;
+    *anchor.0.lock().unwrap() = (w > base).then_some((origin, base));
+    if changed {
+        remember(&pet, origin)?;
     }
-    // Both OS setters can complete after this command. Re-reading the pet
-    // here could attach the panel to the previous size or the old position.
+    // Use the requested frame. OS setters may commit after this command.
     let panel = window(&app, "panel")?;
     let (pw, ph) = size(&panel)?;
     move_to(&panel, a.panel(next, w, h, pw, ph))?;
-    Ok(limit)
+    Ok(Layout {
+        limit,
+        width: w,
+        offset: Point {
+            x: origin.x - next.x,
+            y: origin.y - next.y,
+        },
+    })
 }
 
 #[cfg(target_os = "macos")]
@@ -296,6 +355,7 @@ fn drag_pet(window: WebviewWindow, grab: Point, finish: bool) -> Result<()> {
         x: p.x - grab.x.clamp(0., w),
         y: p.y - grab.y.clamp(0., h),
     };
+    let mut destination = None;
     if finish {
         let screens = window.available_monitors().map_err(err)?;
         let a = screens
@@ -304,10 +364,11 @@ fn drag_pet(window: WebviewWindow, grab: Point, finish: bool) -> Result<()> {
             .find(|a| a.contains(p))
             .unwrap_or(area(&window, false)?);
         target = a.fit(target, w, h);
+        destination = Some(a);
     }
     move_to(&window, target)?;
-    if finish {
-        remember(&window, target)?;
+    if let Some(a) = destination {
+        remember_move(&window, target, w, a, false)?;
         place_panel(window.app_handle())?;
     }
     Ok(())
@@ -378,6 +439,7 @@ fn main() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(AlarmAnchor::default())
         .manage(updates::Pending::default())
         .manage(activity::Activity::default())
         .manage(computer::Sampler::default())
@@ -490,6 +552,33 @@ mod tests {
         let old = Point { x: 1517., y: 627. };
         let new = a.launch_position(Some(old), 640., 720.);
         assert_eq!((new.x, new.y), (1280., 294.));
+    }
+    #[test]
+    fn reminder_keeps_feet_in_place_and_fits_the_work_area() {
+        let a = Area {
+            left: -1440.,
+            top: 30.,
+            right: 0.,
+            bottom: 820.,
+        };
+        for base in [192., 256., 320.] {
+            let full = base * 1.5;
+            let p = Point { x: -900., y: 310. };
+            let zoom = a.anchored(p, base, full);
+            assert_eq!(zoom.x + full / 2., p.x + base / 2.);
+            assert!((zoom.y - p.y + (full - base) * 1.125 * 0.95).abs() <= 0.5);
+            for edge in [
+                Point {
+                    x: a.left,
+                    y: a.top,
+                },
+                a.launch_position(None, base, base * 1.125),
+            ] {
+                let z = a.anchored(edge, base, full);
+                assert!(z.x >= a.left && z.y >= a.top);
+                assert!(z.x + full <= a.right && z.y + full * 1.125 <= a.bottom);
+            }
+        }
     }
     #[test]
     fn extra_large_fits_with_dock_and_menubar() {
