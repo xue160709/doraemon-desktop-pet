@@ -8,6 +8,10 @@
 
 **[ダウンロード](https://github.com/xue160709/doraemon-desktop-pet/releases/latest)** · [ダウンロードとインストール](#ダウンロードとインストール) · [遊び方と設定](#遊び方と設定) · [小劇場](#小劇場) · [タイマーとパソコンの状態](#タイマーとパソコンの状態)
 
+**[v1.3.0 の新機能](https://github.com/xue160709/doraemon-desktop-pet/releases/tag/v1.3.0)**
+
+小劇場に8つの気持ちと成長の記録が加わりました。「思い出を保存」をオンにすると、仲直りのときに握った手を、次もドラえもんが差し出してくれるかもしれません。思い出はこの端末にだけ3〜14日間保存されます。
+
 **「半分取っておいたよ」** · 30 秒 · 中国語字幕
 
 https://github.com/user-attachments/assets/38999832-fb8d-42ce-a243-b743d2cdabca
@@ -84,13 +88,13 @@ https://github.com/user-attachments/assets/38999832-fb8d-42ce-a243-b743d2cdabca
 
 ## ダウンロードとインストール
 
-[リリースページ](https://github.com/xue160709/doraemon-desktop-pet/releases/latest) からお使いの機種に合うファイルを 1 つと `SHA256SUMS.txt` をダウンロードします。手動で更新する前にアプリを終了してください。Mac のチップは Apple メニュー → [この Mac について](https://support.apple.com/ja-jp/116943) で確認できます。
+[リリースページ](https://github.com/xue160709/doraemon-desktop-pet/releases/tag/v1.3.0) からお使いの機種に合うファイルを 1 つと [SHA256SUMS.txt](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/SHA256SUMS.txt) をダウンロードします。手動で更新する前にアプリを終了してください。Mac のチップは Apple メニュー → [この Mac について](https://support.apple.com/ja-jp/116943) で確認できます。
 
 | 機種 | ファイル名の目印 | 形式 |
 | --- | --- | --- |
-| Mac · Apple シリコン（M シリーズ、arm64） | `macos-apple-silicon` | PKG または DMG |
-| Mac · Intel プロセッサ（x86_64） | `macos-intel` | PKG または DMG |
-| Windows x64 | `windows-x64-setup.exe` | EXE |
+| Mac · Apple シリコン（M シリーズ、arm64） | `macos-apple-silicon` | [PKG](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-macos-apple-silicon.pkg) または [DMG](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-macos-apple-silicon.dmg) |
+| Mac · Intel プロセッサ（x86_64） | `macos-intel` | [PKG](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-macos-intel.pkg) または [DMG](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-macos-intel.dmg) |
+| Windows x64 | `windows-x64-setup.exe` | [EXE](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-windows-x64-setup.exe) |
 
 ### 更新を確認
 
@@ -109,7 +113,7 @@ v1.0.0 ではアプリを終了して、新しいバージョンを一度手動�
 
 ### Windows x64
 
-末尾が `windows-x64-setup.exe` のファイルをダウンロードします。保存先で PowerShell を開き、バージョンに合わせて `Get-FileHash -Algorithm SHA256 .\Doraemon-1.1.0-windows-x64-setup.exe` を実行します。インストーラは未署名です。配布元を信頼でき、EXE のハッシュが一致した場合のみ実行し、画面に従ってください。
+末尾が `windows-x64-setup.exe` のファイルをダウンロードします。保存先で PowerShell を開き、バージョンに合わせて `Get-FileHash -Algorithm SHA256 .\Doraemon-1.3.0-windows-x64-setup.exe` を実行します。インストーラは未署名です。配布元を信頼でき、EXE のハッシュが一致した場合のみ実行し、画面に従ってください。
 
 <details>
 <summary>初期版のデモ動画（旧画面）</summary>

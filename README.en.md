@@ -8,6 +8,10 @@ Tap his red nose for a sneeze. When Doraemon splits a dorayaki, try catching the
 
 **[Download](https://github.com/xue160709/doraemon-desktop-pet/releases/latest)** · [Install guide](#download-and-install) · [Play and customize](#play-and-customize) · [Stories](#stories) · [Timers and computer activity](#timers-and-computer-activity)
 
+**[What’s new in v1.3.0](https://github.com/xue160709/doraemon-desktop-pet/releases/tag/v1.3.0)**
+
+Explore eight moods and track your friendship in the theater. Turn on Shared moments and Doraemon may offer you the same hand you held when you made up. Memories stay on your device for 3–14 days.
+
 **I saved you half** · 30 seconds · Chinese captions
 
 https://github.com/user-attachments/assets/38999832-fb8d-42ce-a243-b743d2cdabca
@@ -84,13 +88,13 @@ Under **Start at login & computer activity → App alerts → Choose apps**, opt
 
 ## Download and install
 
-Choose one installer from [Releases](https://github.com/xue160709/doraemon-desktop-pet/releases/latest) and get `SHA256SUMS.txt`. Quit the pet before installing manually. On a Mac, check **Apple menu → [About This Mac](https://support.apple.com/en-us/116943)**.
+Choose one installer from [Releases](https://github.com/xue160709/doraemon-desktop-pet/releases/tag/v1.3.0) and get [SHA256SUMS.txt](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/SHA256SUMS.txt). Quit the pet before installing manually. On a Mac, check **Apple menu → [About This Mac](https://support.apple.com/en-us/116943)**.
 
 | Device | Look for | Format |
 | --- | --- | --- |
-| Mac · Apple silicon (M series, arm64) | `macos-apple-silicon` | PKG or DMG |
-| Mac · Intel processor (x86_64) | `macos-intel` | PKG or DMG |
-| Windows x64 | `windows-x64-setup.exe` | EXE |
+| Mac · Apple silicon (M series, arm64) | `macos-apple-silicon` | [PKG](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-macos-apple-silicon.pkg) or [DMG](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-macos-apple-silicon.dmg) |
+| Mac · Intel processor (x86_64) | `macos-intel` | [PKG](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-macos-intel.pkg) or [DMG](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-macos-intel.dmg) |
+| Windows x64 | `windows-x64-setup.exe` | [EXE](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-windows-x64-setup.exe) |
 
 ### Check for updates
 
@@ -109,7 +113,7 @@ The app is ad hoc signed, without a Developer ID signature or Apple notarization
 
 ### Windows x64
 
-Download `windows-x64-setup.exe`. Run `Get-FileHash -Algorithm SHA256 .\Doraemon-1.1.0-windows-x64-setup.exe` in PowerShell from the download folder, adjusting the version as needed. Compare the hash with the EXE entry. The installer is unsigned. Only run a verified download you trust, then follow the installer prompts.
+Download `windows-x64-setup.exe`. Run `Get-FileHash -Algorithm SHA256 .\Doraemon-1.3.0-windows-x64-setup.exe` in PowerShell from the download folder, adjusting the version as needed. Compare the hash with the EXE entry. The installer is unsigned. Only run a verified download you trust, then follow the installer prompts.
 
 <details>
 <summary>Original demo with the previous interface</summary>

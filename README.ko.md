@@ -8,6 +8,10 @@
 
 **[다운로드](https://github.com/xue160709/doraemon-desktop-pet/releases/latest)** · [다운로드 및 설치](#다운로드-및-설치) · [사용법과 설정](#사용법과-설정) · [극장](#극장) · [타이머와 컴퓨터 상태](#타이머와-컴퓨터-상태)
 
+**[v1.3.0의 새로운 기능](https://github.com/xue160709/doraemon-desktop-pet/releases/tag/v1.3.0)**
+
+극장에 여덟 가지 감정과 성장 기록이 추가됐어요. ‘함께한 기억’을 켜면 도라에몽이 화해할 때 잡아 준 손을 다음에도 내밀 수 있어요. 기억은 이 기기에만 3~14일 동안 저장돼요.
+
 **반쪽은 네 거야** · 30초 · 중국어 자막
 
 https://github.com/user-attachments/assets/38999832-fb8d-42ce-a243-b743d2cdabca
@@ -84,13 +88,13 @@ https://github.com/user-attachments/assets/38999832-fb8d-42ce-a243-b743d2cdabca
 
 ## 다운로드 및 설치
 
-[릴리스 페이지](https://github.com/xue160709/doraemon-desktop-pet/releases/latest)에서 기기에 맞는 설치 파일 한 개와 `SHA256SUMS.txt`를 받으세요. 직접 설치할 때는 먼저 앱을 종료하세요. Mac의 칩은 Apple 메뉴 → [이 Mac에 관하여](https://support.apple.com/ko-kr/116943)에서 확인할 수 있습니다.
+[릴리스 페이지](https://github.com/xue160709/doraemon-desktop-pet/releases/tag/v1.3.0)에서 기기에 맞는 설치 파일 한 개와 [SHA256SUMS.txt](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/SHA256SUMS.txt)를 받으세요. 직접 설치할 때는 먼저 앱을 종료하세요. Mac의 칩은 Apple 메뉴 → [이 Mac에 관하여](https://support.apple.com/ko-kr/116943)에서 확인할 수 있습니다.
 
 | 기기 | 파일 이름에 포함된 문구 | 형식 |
 | --- | --- | --- |
-| Mac · Apple Silicon(M 시리즈, arm64) | `macos-apple-silicon` | PKG 또는 DMG |
-| Mac · Intel 프로세서(x86_64) | `macos-intel` | PKG 또는 DMG |
-| Windows x64 | `windows-x64-setup.exe` | EXE |
+| Mac · Apple Silicon(M 시리즈, arm64) | `macos-apple-silicon` | [PKG](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-macos-apple-silicon.pkg) 또는 [DMG](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-macos-apple-silicon.dmg) |
+| Mac · Intel 프로세서(x86_64) | `macos-intel` | [PKG](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-macos-intel.pkg) 또는 [DMG](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-macos-intel.dmg) |
+| Windows x64 | `windows-x64-setup.exe` | [EXE](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-windows-x64-setup.exe) |
 
 ### 업데이트 확인
 
@@ -109,7 +113,7 @@ v1.0.0 사용자는 앱을 종료하고 새 버전을 한 번 직접 설치하�
 
 ### Windows x64
 
-이름이 `windows-x64-setup.exe`로 끝나는 파일을 받으세요. 다운로드 폴더에서 PowerShell을 열고 버전에 맞춰 `Get-FileHash -Algorithm SHA256 .\Doraemon-1.1.0-windows-x64-setup.exe`를 실행하세요. 설치 파일은 서명되지 않았습니다. 출처를 신뢰하고 EXE 해시가 일치하는 경우에만 설치 파일을 실행하고 안내를 따르세요.
+이름이 `windows-x64-setup.exe`로 끝나는 파일을 받으세요. 다운로드 폴더에서 PowerShell을 열고 버전에 맞춰 `Get-FileHash -Algorithm SHA256 .\Doraemon-1.3.0-windows-x64-setup.exe`를 실행하세요. 설치 파일은 서명되지 않았습니다. 출처를 신뢰하고 EXE 해시가 일치하는 경우에만 설치 파일을 실행하고 안내를 따르세요.
 
 <details>
 <summary>첫 버전 소개 영상 보기 (이전 화면)</summary>

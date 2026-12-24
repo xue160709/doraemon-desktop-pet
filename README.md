@@ -8,6 +8,10 @@
 
 **[免费下载](https://github.com/xue160709/doraemon-desktop-pet/releases/latest)** · [安装指南](#下载安装) · [和它玩](#和它玩) · [超大模式](#调整大小) · [小剧场](#桌角小剧场) · [番茄钟](#提醒休息和番茄钟)
 
+**[v1.3.0 更新](https://github.com/xue160709/doraemon-desktop-pet/releases/tag/v1.3.0)**
+
+小剧场新增八种心情和成长记录。开启「情绪记忆」后，哆啦 A 梦会记得和好时你接住了哪只手，下次可能还会把同一只手伸给你。记忆只保存在本机，保留 3～14 天。
+
 **《给你留了半个》** · 30 秒
 
 https://github.com/user-attachments/assets/38999832-fb8d-42ce-a243-b743d2cdabca
@@ -141,13 +145,13 @@ AI 用工具提问时，桌宠会保留「等你回答」气泡，可以直接�
 
 ## 下载安装
 
-打开 [GitHub Releases](https://github.com/xue160709/doraemon-desktop-pet/releases/latest)，从下载表中选择一个安装包，并下载 `SHA256SUMS.txt`。Mac 用户可在苹果菜单 → [关于本机](https://support.apple.com/zh-cn/116943) 查看芯片型号。
+打开 [GitHub Releases](https://github.com/xue160709/doraemon-desktop-pet/releases/tag/v1.3.0)，从下载表中选择一个安装包，并下载 [SHA256SUMS.txt](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/SHA256SUMS.txt)。Mac 用户可在苹果菜单 → [关于本机](https://support.apple.com/zh-cn/116943) 查看芯片型号。
 
 | 设备 | 文件名标识 | 选择一种格式 |
 | --- | --- | --- |
-| Mac · Apple 芯片（M 系列，arm64） | `macos-apple-silicon` | PKG 安装向导或 DMG 拖放安装 |
-| Mac · Intel 处理器（x86_64） | `macos-intel` | PKG 安装向导或 DMG 拖放安装 |
-| Windows x64 | `windows-x64-setup.exe` | EXE 安装向导 |
+| Mac · Apple 芯片（M 系列，arm64） | `macos-apple-silicon` | [PKG](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-macos-apple-silicon.pkg) 安装向导或 [DMG](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-macos-apple-silicon.dmg) 拖放安装 |
+| Mac · Intel 处理器（x86_64） | `macos-intel` | [PKG](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-macos-intel.pkg) 安装向导或 [DMG](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-macos-intel.dmg) 拖放安装 |
+| Windows x64 | `windows-x64-setup.exe` | [EXE](https://github.com/xue160709/doraemon-desktop-pet/releases/download/v1.3.0/Doraemon-1.3.0-windows-x64-setup.exe) 安装向导 |
 
 手动覆盖安装前请先退出正在运行的桌宠。右键角色 → 齿轮 →「语言」可选简体中文、English、日本語、한국어 或跟随系统。未支持的系统语言默认显示英语，选择会保存在本机。
 
@@ -161,7 +165,7 @@ AI 用工具提问时，桌宠会保留「等你回答」气泡，可以直接�
 
 ### Windows x64
 
-安装程序未签名。在下载目录打开 PowerShell，执行 `Get-FileHash -Algorithm SHA256 .\Doraemon-1.1.0-windows-x64-setup.exe`，版本号按实际文件替换。请在确认来源可信且校验值与 EXE 对应的一行一致后，再运行安装程序。
+安装程序未签名。在下载目录打开 PowerShell，执行 `Get-FileHash -Algorithm SHA256 .\Doraemon-1.3.0-windows-x64-setup.exe`，版本号按实际文件替换。请在确认来源可信且校验值与 EXE 对应的一行一致后，再运行安装程序。
 
 ### macOS 13 及以上
 
