@@ -10,10 +10,10 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
-use tauri::{Manager, WebviewWindow};
+use tauri::{async_runtime::Mutex, Manager, WebviewWindow};
 
 #[derive(Debug, Hash, PartialEq, Eq, Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -207,16 +207,14 @@ pub async fn read_activity(
 ) -> Result<Snapshot, ()> {
     super::require_pet(&window).map_err(|_| ())?;
     let root = home(&window)?;
-    let monitor = state.0.clone();
     let active: HashSet<_> = enabled.into_iter().collect();
+    // Take turns before entering the blocking pool. A slow disk or a
+    // WebView reload must not park one worker per waiting subscription.
+    let mut monitor = state.0.clone().lock_owned().await;
     #[cfg(windows)]
     platform::register(&window, &active)?;
     tauri::async_runtime::spawn_blocking(move || {
-        monitor.lock().unwrap_or_else(|p| p.into_inner()).sample(
-            &root,
-            active,
-            previews == Some(true),
-        )
+        monitor.sample(&root, active, previews == Some(true))
     })
     .await
     .map_err(|_| ())
@@ -240,20 +238,17 @@ pub async fn open_activity(
     if !matches!(window.label(), "panel" | "pet") {
         return Err(());
     }
-    let monitor = state.0.clone();
-    let thread = tauri::async_runtime::spawn_blocking(move || {
-        let monitor = monitor.lock().map_err(|_| ())?;
+    let thread = {
+        let monitor = state.0.lock().await;
         if !monitor.enabled.contains(&source) {
             return Err(());
         }
-        Ok(if source == Codex {
+        if source == Codex {
             monitor.threads.get(&session).cloned()
         } else {
             None
-        })
-    })
-    .await
-    .map_err(|_| ())??;
+        }
+    };
     if let Some(id) = thread {
         return open::that(format!("codex://threads/{id}")).map_err(|_| ());
     }

@@ -1,7 +1,7 @@
 //! Native snapshots are deliberately lossy. Bundle IDs and executable names
 //! are transient and never enter IPC, files, or diagnostic logs.
 use serde::Serialize;
-use std::sync::Mutex;
+use tauri::async_runtime::{spawn_blocking, Mutex};
 
 #[repr(C)]
 struct RawSample {
@@ -170,15 +170,14 @@ fn flag(value: i32) -> Option<bool> {
 }
 
 #[derive(Default)]
-pub struct Sampler(Mutex<Option<(u64, u64, i64)>>);
+pub struct Sampler(Mutex<Counters>);
 
-impl Sampler {
-    fn sample(&self, raw: RawSample, applications: bool) -> Snapshot {
-        let prev = self.0.lock().unwrap_or_else(|e| e.into_inner()).replace((
-            raw.cpu_idle,
-            raw.cpu_total,
-            raw.slept_ms,
-        ));
+#[derive(Default)]
+struct Counters(Option<(u64, u64, i64)>);
+
+impl Counters {
+    fn sample(&mut self, raw: RawSample, applications: bool) -> Snapshot {
+        let prev = self.0.replace((raw.cpu_idle, raw.cpu_total, raw.slept_ms));
         let woke = prev.is_some_and(|(_, _, ms)| ms >= 0 && raw.slept_ms - ms >= 2000);
         let cpu = prev.and_then(|(idle, total, _)| {
             if woke || total == 0 {
@@ -217,34 +216,46 @@ impl Sampler {
 }
 
 #[tauri::command]
-pub fn computer_state(
+pub async fn computer_state(
     window: tauri::WebviewWindow,
     sampler: tauri::State<'_, Sampler>,
     applications: bool,
 ) -> Result<Snapshot, String> {
     super::require_pet(&window)?;
-    Ok(sampler.sample(RawSample::read(applications), applications))
+    // Power and window-server queries can block. Preserve sample order
+    // across a quick disable/re-enable without stalling window commands.
+    let mut counters = sampler.0.lock().await;
+    let raw = spawn_blocking(move || RawSample::read(applications))
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(counters.sample(raw, applications))
 }
 
 #[tauri::command]
-pub fn login_item(
+pub async fn login_item(
     window: tauri::WebviewWindow,
     enabled: Option<bool>,
 ) -> Result<&'static str, String> {
     if window.label() != "panel" {
         return Err("Panel only".into());
     }
+    spawn_blocking(move || login_status(enabled))
+        .await
+        .map_err(|error| error.to_string())
+}
+
+fn login_status(enabled: Option<bool>) -> &'static str {
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     // SAFETY: the native function takes one enum-like integer, no user paths.
     let status = unsafe { pet_login(enabled.map_or(-1, i32::from)) };
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     let status = -1;
-    Ok(match status {
+    match status {
         0 => "off",
         1 => "on",
         2 => "approval",
         _ => "unavailable",
-    })
+    }
 }
 
 #[cfg(test)]
@@ -260,8 +271,8 @@ mod tests {
 
     #[test]
     fn deltas_and_unknowns() {
-        let sampler = Sampler::default();
-        let read = |idle, total, ms| {
+        let mut sampler = Counters::default();
+        let mut read = |idle, total, ms| {
             let mut raw = RawSample::read(false);
             raw.cpu_idle = idle;
             raw.cpu_total = total;
@@ -283,7 +294,7 @@ mod tests {
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     #[ignore = "requires an interactive desktop with system counters"]
     fn native_read_only_smoke() {
-        let sampler = Sampler::default();
+        let mut sampler = Counters::default();
         let first = sampler.sample(RawSample::read(false), false);
         assert!(first.application.is_none() && first.fullscreen.is_none());
         std::thread::sleep(std::time::Duration::from_millis(300));

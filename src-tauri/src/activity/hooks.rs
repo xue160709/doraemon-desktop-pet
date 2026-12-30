@@ -202,9 +202,8 @@ pub async fn activity_hooks(
     }
     let root = home(&window)?;
     let exe = env::current_exe().map_err(|_| ())?;
-    let monitor = state.0.clone();
+    let mut guard = state.0.clone().lock_owned().await;
     tauri::async_runtime::spawn_blocking(move || {
-        let mut guard = monitor.lock().map_err(|_| ())?;
         let path = file(&root, source);
         let dir = queue(&root, source);
         if enabled.is_none() && !dir.is_dir() && !guard.enabled.contains(&source) {
