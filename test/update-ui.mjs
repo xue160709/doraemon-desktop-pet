@@ -35,7 +35,7 @@ try {
     window.send=(type,payload)=>{events[type]({payload})}
     window.progress=(phase,received,total)=>events['update-progress']({payload:{phase,received,total}})
   })
-  await page.goto('http://pet.test/panel.html')
+  await page.goto('/panel.html')
   await page.waitForSelector('#options')
   assert.ok(await page.evaluate(()=>calls.some(c=>c.command==='set_auto_update' && c.args.enabled)))
   assert.equal(await page.isVisible('#update-dialog'),false)
@@ -171,7 +171,7 @@ try {
   await page.setViewportSize({width:828,height:570})
   for(const lang of ['zh','en','ja','ko']) {
     await page.evaluate(code=>localStorage.setItem('dora-language',code),lang)
-    await page.goto('http://pet.test/')
+    await page.goto('/')
     await page.waitForSelector('#pet[data-ready=true]')
     const notice=()=>page.evaluate(()=>window.dispatchEvent(new CustomEvent('update-ready',{detail:'1.2.1'})))
     if(lang==='zh'){

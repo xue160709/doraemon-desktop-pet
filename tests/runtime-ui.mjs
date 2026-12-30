@@ -184,7 +184,7 @@ try {
   assert.ok(await page.locator('#pet.native-hand').count())
   await page.evaluate(()=>send('hand-state',0))
   assert.equal(await page.locator('#pet.native-hand').count(),0)
-  await page.goto('http://pet.test/panel.html')
+  await page.goto('/panel.html')
   await page.waitForSelector('#mouse-play[aria-pressed=true]')
   await page.evaluate(()=>send('hand-state',0))
   assert.equal(await page.locator('#mouse-play').getAttribute('aria-pressed'),'false')

@@ -143,7 +143,7 @@ try {
     assert.equal((await commands()).length,4,'click cancels the hold')
   }
   await page.setViewportSize({width:412,height:492})
-  await page.goto('http://pet.test/panel.html')
+  await page.goto('/panel.html')
   await wait('#mouse-play')
   await page.locator('#mouse-play').click()
   await wait('#mouse-play[aria-pressed=true]')

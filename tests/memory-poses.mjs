@@ -13,9 +13,9 @@ try {
     window.actor=companion
     window.ready=stage(document.querySelector('canvas'))
   `,resolveDir:process.cwd()},define:{__CATALOG__:JSON.stringify(catalog)},format:'iife',bundle:true,write:false})
-  await page.route('http://pet.test/memory-test',r=>r.fulfill({contentType:'text/html',body:
+  await page.route('/memory-test',r=>r.fulfill({contentType:'text/html',body:
     '<!doctype html><body><canvas style="width:288px;height:324px"></canvas></body>'}))
-  await page.goto('http://pet.test/memory-test')
+  await page.goto('/memory-test')
   await page.addScriptTag({content:outputFiles[0].text})
   const frames=await page.evaluate(async catalog=>{
     const stage=await window.ready, canvas=document.querySelector('canvas')

@@ -1,7 +1,7 @@
 // Real built views with a scripted Tauri bridge. See activity-native.rs for the
 // complementary WKWebView + filesystem integration check.
 import assert from 'node:assert/strict'
-import {browser,page,errors} from '../test/view.mjs'
+import {browser,page,errors,open} from '../test/view.mjs'
 import {sources} from '../src/activity.js'
 try {
   await page.addInitScript(()=>{
@@ -35,7 +35,6 @@ try {
   const click=sel=>page.locator(sel).click()
   const send=(name,payload)=>page.evaluate(([n,p])=>send(n,p),[name,payload])
   const on=(sel,shown=true)=>page.waitForSelector(sel,{state:shown?'visible':'hidden',timeout:8000})
-  const open=async(path)=>page.goto('http://pet.test/'+path)
   const checkWidth=async selector=>assert.deepEqual(await page.locator(selector).evaluate(el=>[el,...el.querySelectorAll('button,strong,p,small,b')].filter(e=>e.clientWidth && e.scrollWidth>e.clientWidth+2).map(e=>e.textContent)),[])
   const now=Date.now()
   const state={mode:'idle',index:0,face:-1,sensing:true,world:null,activity:{active:sources,status:{codex:'ready',claude:'ready',antigravity:'ready',deepseek:'ready',wechat:'permission',feishu:'offline',music:'ready'},items:[
@@ -45,7 +44,7 @@ try {
     {kind:'playing',player:'NetEase',source:'music',key:'music',at:now}
   ]}}
   await page.setViewportSize({width:412,height:492})
-  await open('panel.html')
+  await page.goto('/panel.html')
   for(const lang of ['zh','en','ja','ko']){
     await page.evaluate(lang=>localStorage.setItem('dora-language',lang),lang)
     await page.reload()
@@ -101,8 +100,9 @@ try {
   }
   await page.setViewportSize({width:192,height:216})
   await page.evaluate(()=>localStorage.setItem('dora-language','zh'))
-  await open('')
-  await on('#pet[data-ready=true]')
+  // Loading the model uses the shared startup budget. Keep the shorter
+  // deadline above for changes to the activity feed itself.
+  await open()
   assert.equal(await page.evaluate(()=>calls.some(c=>c.command==='read_activity')),false)
   const cmd=(type,value)=>send('pet-command',{type,value})
   const emit=(events,extra={})=>page.evaluate(({events,extra})=>{
