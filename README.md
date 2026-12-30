@@ -211,17 +211,20 @@ open "./哆啦 A 梦.app"
 - `npm run dev` 启动[浏览器预览](http://127.0.0.1:14723)，方便调试动画和面板。系统菜单栏、置顶与鼠标穿透需要在原生窗口中体验。
 - `npm run build` 校验 [GLB 动画](assets/Doraemon-Actions.glb)与[动作目录](assets/rig/motions.js)的顺序和中文名称，再把前端打包到 `dist/`。
 
-[交互逻辑](src/behavior.js)负责待机、睡眠和动作切换。[渲染器](src/stage.js)读取骨骼和形态键轨道，结合表情、视线与接触阴影绘制角色。[原生窗口](src-tauri/src/main.rs)处理菜单栏、鼠标穿透和多屏定位。
+[交互逻辑](src/behavior.js)负责待机、睡眠和动作切换。[渲染器](src/stage.js)读取骨骼和形态键轨道，结合表情、视线与接触阴影绘制角色。[指针采样](src/pointer.js)和[跟随控制](src/follow.js)分别处理常规互动和临时跟随。[窗口命令](src/window-commands.js)按顺序执行拖动、缩放和穿透切换，原生端负责[多屏定位](src-tauri/src/display.rs)。
 
 位置保存在 `~/Library/Application Support/com.chinesedora.desktoppet/position.json`，尺寸和互动偏好保存在 WebView 的本地存储中。
 
 ### 运行测试
+
+[运行时评审与复测](docs/runtime-review.md)记录了重构前后的绘制、指针查询和跟随采样次数，以及需要真机确认的项目。
 
 ```sh
 npm test
 cargo test --release --manifest-path src-tauri/Cargo.toml
 npx playwright-core install chromium
 npm run test:ui
+npm run test:runtime
 node test/sizes.mjs
 node test/clock-ui.mjs
 node test/ack-ui.mjs
@@ -234,11 +237,16 @@ node test/languages.mjs
 npm run test:native
 DORA_TEST_FRAMES=1 npm run test:native
 DORA_TEST_FLIGHT=1 npm run test:native
+DORA_TEST_CHASE=1 npm run test:native
+DORA_TEST_RELOAD=1 npm run test:native
 DORA_TEST_REAL_TIMER=1 npm run test:native
 ```
 
 - 逻辑测试覆盖单段结束、32 段连播顺序、暂停、睡眠、部位反应和偏好恢复。Rust 测试覆盖屏幕边界和面板左右换边。
 - 浏览器测试加载真实 GLB，逐个点击动作及表情，采样代表帧检查裁切和重复图像，验证鼠标拖放、双击和唤醒。图册保存在 `/tmp/dora-pet-moves.png` 和 `/tmp/dora-pet-faces.png`。
+- `npm run test:runtime` 在真实 WebGL 页面里模拟指针、原生接口和刷新时间，检查牵手、跟随、口袋、绘制次数、上下文丢失及存储不可用时的恢复。设置 `PET_REALTIME=1` 可用真实时间重跑跟随流程。已安装 Google Chrome 的开发机可设置 `PET_CHROMIUM_CHANNEL=chrome`，跳过 Chromium 下载。
+- `DORA_TEST_CHASE=1` 使用独立的原生测试窗口和模拟指针，检查牵手出发、跨窗口移动、起飞及位置恢复，不移动系统鼠标。
+- `DORA_TEST_RELOAD=1` 在面板展开时重载桌宠窗口，检查原面板能否收到新状态、继续播放动作和更新进度。
 - 原生测试会短暂打开单独的 Tauri 实例，在两个系统 WebView 内检查透明像素、面板开关、动作、暂停、表情、唤醒、窗口大小、感知开关、计时和托盘到点标记，然后退出。该检查只在启用 `native-check` 构建特性时编译。设置 `DORA_TEST_FRAMES=1` 会在测试窗口内模拟鼠标往返，分别统计 WebGL 绘制帧间隔和点击延时，不移动系统指针。
 - `node test/episodes-ui.mjs` 使用实际模型和临时存档跨日，检查守夜、画纸、地图、16 次按键与送信。浏览器模拟托盘消息，`DORA_TEST_FLIGHT=1` 在真实窗口验证离地、连续反向、出画隐藏和入画落地。`DORA_TEST_REAL_TIMER=1` 会等待一分钟的实际提醒到期。
 
