@@ -44,7 +44,9 @@ export function flightDirector({draw,commit,cue,land,leave,scores,doors,random=(
     if(message.immediate) {
       clock=visibilityFlight(visible)
       moving=false
-      airborne=false
+      // A quiet or watchdog hide still left the desk. A later return may
+      // animate after sensing was reset while hidden.
+      airborne=!visible
     } else if(!visible) {
       airborne=true
       leave()

@@ -1,3 +1,4 @@
+import {local} from './storage.js'
 import {desktop,dispatch,native,on} from './bridge.js'
 import {lang,t} from './locale.js'
 
@@ -6,7 +7,7 @@ export function updatePanel(root,repository) {
   const button=$('#check-update'), dialog=document.createElement('dialog')
   const releases=repository+'/releases/latest'
   const pref='dora-auto-update-check'
-  let phase='idle', offer=null, automatic=desktop && localStorage.getItem(pref)!=='off'
+  let phase='idle', offer=null, automatic=desktop && local.get(pref,'off')!=='off'
   const errors={
     network:t('暂时无法连接 GitHub，请检查网络后重试。'),
     manifest:t('暂时无法读取更新清单，请稍后重试或查看发布页。'),
@@ -152,7 +153,7 @@ export function updatePanel(root,repository) {
       await native('set_auto_update',{enabled:!automatic})
       automatic=!automatic
       toggle.setAttribute('aria-checked',automatic)
-      localStorage.setItem(pref,automatic?'on':'off')
+      local.set(pref,automatic?'on':'off')
     } catch(error) {draw('error',error)}
     finally {toggle.disabled=transferring()}
   }

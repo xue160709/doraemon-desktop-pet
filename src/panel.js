@@ -1,3 +1,4 @@
+import {local,session} from './storage.js'
 import {updatePanel} from './update-panel.js'
 import {formatTime,remaining} from './timers.js'
 import {clockPanel} from './clock-panel.js'
@@ -391,14 +392,17 @@ document.addEventListener('keydown',e=>{
   if(e.key===' ' && e.target===document.body) {e.preventDefault(); dispatch('pause')}
 })
 const language=$('#language')
-language.value=localStorage.getItem(preference)||'auto'
+language.value=local.get(preference)||'auto'
 language.onchange=()=>{
-  localStorage.setItem(preference,language.value)
-  sessionStorage.setItem('reopen-settings','1')
+  if(!local.set(preference,language.value)) {
+    language.value=local.get(preference)||'auto'
+    return
+  }
+  session.set('reopen-settings','1')
   location.reload()
 }
-if(sessionStorage.getItem('reopen-settings')){
-  sessionStorage.removeItem('reopen-settings')
+if(session.get('reopen-settings')){
+  session.set('reopen-settings',null)
   navigate('settings')
 }
 rebuild()

@@ -1,0 +1,123 @@
+// Run built WebGL in a real browser. Only the Tauri boundary and display clock
+// are synthetic, so IPC and GL submission counts don't depend on host load.
+import assert from 'node:assert/strict'
+import {browser,page,errors,open} from '../test/view.mjs'
+
+try {
+  await page.setViewportSize({width:256,height:288})
+  await page.addInitScript(()=>{
+    window.isTauri=true
+    try {
+      localStorage.setItem('dora-settings-v1',JSON.stringify({sensing:false,autonomous:false,sound:false}))
+      localStorage.setItem('dora-welcome','1')
+    } catch {}
+    const callbacks=new Map(),events={}
+    let stamp=1000,id=0
+    window.requestAnimationFrame=fn=>{callbacks.set(++id,fn);return id}
+    window.cancelAnimationFrame=key=>callbacks.delete(key)
+    performance.now=()=>stamp
+    window.runFrames=async (n,hz=60)=>{
+      for(let i=0;i<n;i++){
+        stamp+=1000/hz
+        const pending=[...callbacks.values()]
+        callbacks.clear()
+        for(const cb of pending)cb(stamp)
+        for(let j=0;j<10;j++)await Promise.resolve()
+      }
+    }
+    window.send=(name,payload)=>{for(const fn of events[name]??[])fn({payload})}
+    window.point={x:-1000,y:-900,buttons:0}
+    window.counts={}
+    window.motion={flight:0,landing:false,direction:1,speed:0,lean:0,returning:false,done:false}
+    window.__TAURI_INTERNALS__={
+      transformCallback:cb=>cb,
+      invoke:async (name,args)=>{
+        counts[name]=(counts[name]||0)+1
+        if(name==='plugin:event|listen'){(events[args.event]??=[]).push(args.handler);return 1}
+        if(name==='resize_pet')return {limit:960,width:args.display,offset:{x:0,y:0}}
+        if(name==='pointer')return {...point}
+        if(name==='hit_test')window.ignored=args.ignore
+        if(name==='mouse_mode' && args.enabled)window.startedBy=args.source
+        if(name==='mouse_step')return {motion:{...motion},point:{...point},buttons:point.buttons}
+      }
+    }
+  })
+  await open()
+  const result=await page.evaluate(async()=>{
+    const pet=document.querySelector('#pet')
+    const gl=document.querySelector('canvas').getContext('webgl2')
+    const clear=gl.clear.bind(gl)
+    gl.clear=(...args)=>{counts.paint=(counts.paint||0)+1;return clear(...args)}
+    const observer=new MutationObserver(rows=>{counts.prize=(counts.prize||0)+rows.length})
+    observer.observe(document.querySelector('#pocket-prize'),{attributes:true,attributeFilter:['hidden']})
+    const measure=async(n,hz)=>{
+      window.counts={}
+      await runFrames(n,hz)
+      return {...counts}
+    }
+    send('pet-command',{type:'stop'})
+    await runFrames(90)
+    const far=await measure(300)
+    point={x:128,y:100,buttons:0}
+    await runFrames(50)
+    const near=await measure(120)
+    point={x:65,y:223,buttons:0}
+    await runFrames(60,120)
+    const gesture=pet.dataset.gesture
+    const hold=await measure(120,120)
+    point={x:-400,y:120,buttons:0}
+    await runFrames(6)
+    // Finish the native Web Animation independently of screenshot latency.
+    for(const animation of document.querySelector('canvas').getAnimations())animation.finish()
+    await runFrames(90)
+    const follow=await measure(120)
+    motion.speed=6
+    await runFrames(15)
+    const moving=await measure(120)
+    const chase=pet.dataset.chase
+    send('pet-command',{type:'mouse'})
+    await runFrames(10)
+    return {far,near,gesture,hold,startedBy:window.startedBy,follow,moving,chase}
+  })
+  console.log(JSON.stringify(result))
+  assert.deepEqual(errors,[])
+  assert.equal(result.gesture,'hold')
+  assert.equal(result.startedBy,'hand')
+  assert.equal(result.chase,'Run')
+  assert.ok(result.far.pointer>=50 && result.far.pointer<=65)
+  assert.ok(result.near.pointer>=55 && result.near.pointer<=65)
+  assert.equal(result.far.prize??0,0)
+  assert.ok(result.far.paint>=69 && result.far.paint<=71)
+  assert.ok(result.hold.paint>=59 && result.hold.paint<=61)
+  assert.ok(result.follow.paint>=27 && result.follow.paint<=29)
+  assert.equal(result.follow.mouse_step,120)
+  assert.equal(result.moving.paint,120)
+
+  // Lose the context during a flight, when the pet is click-through and the
+  // normal overlays are suppressed. No late frame may hide the reload button.
+  const lost=await page.evaluate(async()=>{
+    send('pet-visibility',{generation:12,visible:false})
+    await runFrames(4)
+    const canvas=document.querySelector('canvas')
+    canvas.dispatchEvent(new Event('webglcontextlost',{cancelable:true}))
+    window.counts={}
+    await runFrames(60)
+    return {ignored,reads:counts.pointer??0,paints:counts.paint??0,
+      visible:document.querySelector('#error button').getBoundingClientRect().width>0}
+  })
+  assert.deepEqual(lost,{ignored:false,reads:0,paints:0,visible:true})
+  assert.equal(errors.length,1)
+  assert.match(errors.pop(),/WebGL context lost/)
+  await page.addInitScript(()=>{
+    for(const area of ['localStorage','sessionStorage'])
+      Object.defineProperty(window,area,{get(){throw new DOMException('blocked','SecurityError')}})
+  })
+  await page.reload()
+  await page.waitForSelector('[data-ready=true]')
+  assert.ok(await page.locator('#error').isHidden())
+  await page.goto('http://pet.test/panel.html')
+  await page.waitForSelector('#mouse-play')
+  assert.equal(await page.evaluate(()=>document.querySelector('#auto-check').getAttribute('aria-checked')),'false')
+  assert.deepEqual(errors,[])
+  console.log('PASS frame budgets, context loss and unavailable WebView storage')
+} finally {await browser.close()}

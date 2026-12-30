@@ -1,8 +1,11 @@
+import {local,readJSON,writeJSON} from './storage.js'
 import {pocketPrize} from './pocket-prize.js'
 import {handPlay} from './hand-play.js'
-import {mousePlayer} from './mouse.js'
+import {followController} from './follow.js'
+import {pointerInput} from './pointer.js'
 import {alarmZoom,previewLayout} from './alarm-zoom.js'
-import {motionClock} from './cadence.js'
+import {frameBudget,motionClock} from './cadence.js'
+import {windowCommands} from './window-commands.js'
 import {flightDirector} from './flight.js'
 import {playSound,prepareSound,stopSound} from './sounds.js'
 import {sceneScore,soundtrack} from './score.js'
@@ -14,10 +17,11 @@ import {message} from './clock-panel.js'
 import {lang,t} from './locale.js'
 import {preference,resolveLanguage,translate} from './i18n.js'
 import {companion,preferences,selectedWidth} from './behavior.js'
-import {desktop,native,on,pocket,publish,showActivity,publishProgress,readJSON,restartUpdate,writeJSON} from './bridge.js'
+import {desktop,native as invoke,on,pocket,publish,showActivity,publishProgress,restartUpdate} from './bridge.js'
 import {musicMouth} from './music-mouth.js'
 import {stage} from './stage.js'
 
+const native=windowCommands(invoke)
 const $=selector=>document.querySelector(selector)
 const pet=$('#pet'), canvas=$('canvas'), hint=$('.hint'), quick=$('#quick')
 const later=$('#play-later'), praise=$('#praise-hint')
@@ -79,23 +83,29 @@ const takes=new Map([...__CATALOG__.scenes,...__CATALOG__.affect].map(row=>[row.
 const {state}=petLife
 const lips=musicMouth(player=>native('music_levels',{player}))
 const foley=soundtrack(name=>playSound(name,'action'),()=>stopSound('action'))
-let panelOpen=!desktop, reportGrowth=false, reportProgress=false, visible=true, ready=false, press=null, lastHit=false
-let hiddenAt=0, hintTimer, clickTimer, pendingTap=null, pendingReply=null, previousTap=null, frameToken
+let panelOpen=!desktop, reportGrowth=false, reportProgress=false, visible=true, ready=false, press=null
+let hiddenAt=0, hintTimer, clickTimer, pendingTap=null, pendingReply=null, previousTap=null, frameToken, failed=false
 let lastReport=0, lastSerial=-1, lastPaint=0, lastTick=0, seconds=0, stillFrames=0
-let view, lastDraw=-1, reading=false, nextRead=0, localMotion=0, lastPointer=null
+let view, lastDraw=-1, lastGesture=null
 let petW=0, petH=0
 const cadence=motionClock()
+const pointer=pointerInput(native,track)
 const canPlayAction=()=>state.sound && !state.world?.quiet && state.timer?.status!=='due'
 
+const travelBudget=frameBudget()
+let travelDt=0
 const travelPose={serial:'travel',mode:'playing',scene:null,elapsed:0,face:-1,storyFace:-1}
 const flight=flightDirector({
   doors:{DoorIn:takes.get('DoorIn'),DoorOut:takes.get('DoorOut')},
   scores:Object.fromEntries([...takes].filter(([,s])=>s.flight || s.portal).map(([id,s])=>[id,sceneScore(s)])),
   draw(frame,dt,rotor) {
+    travelDt=dt===0?0:travelDt+dt
+    if(!travelBudget(performance.now(),state.world?.conserve?30:60,dt===0 || frame.finished))return
     if(pet.dataset.flight!==frame.id) pet.dataset.flight=frame.id
     travelPose.scene=frame.id
     travelPose.elapsed=frame.time
-    view.draw(travelPose,seconds,dt,null,rotor)
+    view.draw(travelPose,seconds,travelDt,null,rotor)
+    travelDt=0
   },
   commit:(generation,immediate)=>native('visibility_frame',{generation,immediate}).catch(console.warn),
   cue(name) { if(canPlayAction()) playSound(name,'action') },
@@ -108,36 +118,37 @@ const flight=flightDirector({
 })
 function finishFlight() {
   delete pet.dataset.flight
-  lastDraw=-1; stillFrames=0; nextRead=0
+  lastDraw=-1; stillFrames=0; pointer.reset()
   lastPaint=performance.now()
   petLife.rest()
   renderAlarm()
   update()
 }
 function requestFlight(message) {
-  if(mouse) stopMouse()
+  if(failed || message.generation<=flight.ticket()) return
+  follow.stop()
+  delete pet.dataset.returning
   clearGesture()
-  if(message.generation<=flight.ticket()) return
   clearTimeout(press?.hold)
   if(press?.stroking) petLife.endStroke(false)
-  if(press?.dragging) petLife.drop(false)
+  if(press?.dragging) {finishDrag(press);petLife.drop(false)}
   if(press && canvas.hasPointerCapture(press.id)) canvas.releasePointerCapture(press.id)
-  press=lastPointer=previousTap=null
+  press=previousTap=null
   cancelTap(); dismissAck(); showHint('')
   if(!message.visible) petLife.finishSong()
   foley.advance({...state,paused:true})
   stopSound('action')
-  lastHit=false
-  native('hit_test',{ignore:true}).catch(console.warn)
+  pointer.reset()
+  pointer.setHit(false)
   const animate=state.effects && !state.world?.quiet
   if(animate && canPlayAction() && (visible || message.visible)) prepareSound()
   flight.request(message,animate)
 }
 function windowChanged(message) {
-  if(!flight.confirmed(message)) return
+  if(!flight.confirmed(message) || failed) return
   const changed=visible!==message.visible
   visible=message.visible
-  if(!visible) { lips.stop(); cancelTap(); dismissAck(); stopSound('action') }
+  if(!visible) { follow.stop(); pointer.reset(); lips.stop(); cancelTap(); dismissAck(); stopSound('action') }
   if(changed && !visible) hiddenAt=Date.now()
   if(changed && visible && hiddenAt) {
     petLife.elapse(Math.max(0,(Date.now()-hiddenAt)/1000))
@@ -152,7 +163,7 @@ function windowChanged(message) {
   if(visible && state.timer?.status==='running') changeTimer({op:'tick'})
   cancelAnimationFrame(frameToken)
   if(visible && ready) {
-    lastTick=0; nextRead=0
+    lastTick=0; pointer.reset()
     frameToken=requestAnimationFrame(frame)
   }
 }
@@ -289,7 +300,7 @@ function renderUpdateNotice() {
   }
 }
 function renderAlarm() {
-  if(state.timer?.status==='due' && mouse)stopMouse()
+  if(state.timer?.status==='due')follow.stop()
   renderUpdateNotice()
   alarm.hidden=!visible || waitingForSample || !!state.world?.quiet || state.timer?.status!=='due'
   zoom.show(alarm.hidden || flight.active()?null:state.timer)
@@ -441,7 +452,7 @@ const zoom=alarmZoom({
       state.limit=layout.limit
       if(panelOpen) publish(state)
     }
-    stillFrames=0; lastDraw=-1; nextRead=0
+    stillFrames=0; lastDraw=-1; pointer.reset()
     petW=pet.clientWidth; petH=pet.clientHeight
     return layout
   }
@@ -479,86 +490,51 @@ function clearGesture(){
 const handFree=()=>visible && !flight.active() && !state.paused && !state.sequence &&
   !state.chapter && !state.scene && !state.manual && !state.world?.quiet &&
   state.mode!=='sleep' && state.mode!=='drag' && state.timer?.status!=='due' && !press &&
-  !mouse && !zoom.moving() && !pendingTap && !pendingReply && !state.affect.conflict
-let mouse=null
-function miniTransition(scale,leaving){
-  const small={transform:'scale('+scale+')',transformOrigin:'50% 95%'}
-  const full={transform:'scale(1)',transformOrigin:'50% 95%'}
-  return canvas.animate(leaving?[full,small]:[small,full],{
-    duration:leaving?165:230,easing:'cubic-bezier(.22,.72,.25,1)',fill:leaving?'forwards':'none'
-  })
-}
-function stopMouse(returned=false) {
-  if(!mouse)return
-  stopSound('action')
-  const run=mouse
-  run.shrink?.cancel()
-  mouse=null
-  delete pet.dataset.mouse
-  delete pet.dataset.chase
-  lastPointer=null
-  lastHit=false; nextRead=0; lastDraw=-1; stillFrames=0
-  native('mouse_mode',{enabled:false}).then(()=>{
-    if(returned && run.scale<1 && !mouse && visible && !flight.active())miniTransition(run.scale,false)
-  }).catch(console.warn)
-  petLife.rest()
-}
-async function startMouse(source="manual"){
-  if(mouse || !desktop || !ready || !visible || press || flight.active() || zoom.moving() || state.timer?.status==='due')return
-  clearGesture()
-  hands.depart()
-  cancelTap(); showHint(''); dismissAck(); stopSound('action'); lips.stop()
-  pet.classList.remove('hover')
-  lastPointer=null; lastHit=false
-  const animate=source!=='manual' && state.effects && !matchMedia('(prefers-reduced-motion: reduce)').matches
-  const run=mouse={player:mousePlayer(__CATALOG__.moves),busy:true,next:0,angle:0,source,scale:animate?96/pet.clientWidth:1}
-  pet.dataset.mouse='true'
-  try {
-    if(panelOpen)await pocket(false)
-    if(mouse!==run)return
-    if(run.scale<1){
-      await native('hit_test',{ignore:true})
-      if(mouse!==run)return
-      run.shrink=miniTransition(run.scale,true)
-      await run.shrink.finished
-      if(mouse!==run)return
+  !follow.active && !zoom.moving() && !pendingTap && !pendingReply && !state.affect.conflict
+const follow=followController({
+  moves:__CATALOG__.moves,native,
+  shrink:scale=>canvas.animate([{transform:'scale(1)'},{transform:'scale('+scale+')'}],{
+    duration:165,easing:'cubic-bezier(.22,.72,.25,1)',fill:'forwards'
+  }),
+  stopped(scale) {
+    // Arm the return before IPC. CSS starts it when the OS restores the
+    // normal viewport, whether the resize arrives before or after the reply.
+    if(scale<1 && visible && !flight.active()) {
+      pet.style.setProperty('--return-scale',scale)
+      pet.dataset.returning='true'
     }
-    await native('mouse_mode',{enabled:true,source})
-    run.shrink?.cancel()
-    run.busy=false
-  }catch(e){if(mouse===run){console.warn(e);stopMouse()}}
-}
-function mouseFrame(now,dt){
-  const run=mouse
-  if(!run.busy && now>=run.next){
-    run.busy=true
-    run.next=now+16
-    native('mouse_step').then(data=>{
-      if(mouse!==run)return
-      if(data.motion?.done){stopMouse(true);return}
-      run.player.sample(data,performance.now())
-    }).catch(e=>{if(mouse===run){console.warn(e);stopMouse()}})
-      .finally(()=>{run.busy=false})
-  }
-  petLife.elapse(dt)
-  seconds+=dt
-  if(now-lastPaint>=16 && run.shrink?.playState!=='running'){
-    const pose=run.player.pose(now)
-    const paintDt=Math.min(.12,(now-lastPaint)/1000)
+    stopSound('action')
+    delete pet.dataset.mouse
+    delete pet.dataset.chase
+    pointer.reset()
+    lastDraw=-1; stillFrames=0
+    petLife.rest()
+  },
+  paint(pose,dt,angle) {
     const chase=pose.returning?'return':pose.serial.slice(6)
     if(pet.dataset.chase!==chase){
       if(chase==='FlyOut' && canPlayAction())playSound('takeoff','action')
       if(chase==='FlyIn' && canPlayAction())playSound('land','action')
       pet.dataset.chase=chase
     }
-    run.angle+=29.85*paintDt*Math.min(1,(pose.mouseFlight?.flight??1)*1.8)
-    view.draw(pose,seconds,paintDt,null,pose.scene?rotor=>{rotor.rotation.y=run.angle}:null)
-    lastPaint=now
+    view.draw(pose,seconds,dt,null,pose.scene?rotor=>{rotor.rotation.y=angle}:null)
   }
+})
+function startMouse(source='manual') {
+  if(follow.active || !desktop || !ready || !visible || press || flight.active() || zoom.moving() || state.timer?.status==='due')return
+  clearGesture()
+  hands.depart()
+  cancelTap(); showHint(''); dismissAck(); stopSound('action'); lips.stop()
+  pet.classList.remove('hover')
+  pointer.reset()
+  const animate=source!=='manual' && state.effects && !matchMedia('(prefers-reduced-motion: reduce)').matches
+  delete pet.dataset.returning
+  pet.dataset.mouse='true'
+  follow.start(source,animate?96/pet.clientWidth:1,panelOpen?()=>pocket(false):null)
 }
 function action(msg) {
-  if(msg.type==='mouse'){if(mouse)stopMouse();else startMouse();return}
-  if(mouse && !['timer','sync'].includes(msg.type))stopMouse()
+  if(msg.type==='mouse'){if(follow.active)follow.stop();else startMouse();return}
+  if(follow.active && !['timer','sync'].includes(msg.type))follow.stop()
   if(msg.type==='source' && desktop && sources.includes(msg.value)) {
     const list=enabledApps(),next=list.includes(msg.value)?list.filter(s=>s!==msg.value):[...list,msg.value]
     writeJSON(ACTIVITY_KEY,next)
@@ -620,7 +596,7 @@ function action(msg) {
   if(state.serial!==previous) interactionSound(waking && (msg.type==='sleep' || msg.type==='pause')?'wake':undefined)
   else foley.advance(state)
   stillFrames=0
-  if(size!==selectedWidth(state)) resize()
+  if(size!==selectedWidth(state)) resize().catch(console.warn)
   if(fx!==state.effects) effects()
   if(msg.type==='set') {
     savePreferences()
@@ -638,7 +614,7 @@ function action(msg) {
 }
 
 function frame(now) {
-  if(!visible) return
+  if(!visible || failed) return
   const oldMood=state.affect, oldPraise=state.praise, oldBeside=state.beside
   const elapsed=lastTick?Math.max(0,(now-lastTick)/1000):0
   const dt=Math.min(.15,elapsed)
@@ -652,21 +628,19 @@ function frame(now) {
     if(!flight.current().hidden) frameToken=requestAnimationFrame(frame)
     return
   }
-  if(mouse && mouse.source!=='manual' && (state.world?.quiet || state.paused))stopMouse()
-  if(mouse){
-    mouseFrame(now,dt)
+  if(follow.automatic && (state.world?.quiet || state.paused))follow.stop()
+  if(follow.active){
+    petLife.elapse(dt)
+    seconds+=dt
+    follow.frame(now,state.world?.conserve || state.world?.quiet)
     frameToken=requestAnimationFrame(frame)
     return
   }
   if(desktop) {
-    if(lastPointer) {
-      if(!press) track(lastPointer.x,lastPointer.y,lastPointer.buttons)
-      lastPointer=null
-    }
     if(press?.dragging && press.moved && !press.sending) moveWindow(press)
-    else if(!press && !reading && now>=nextRead) poll(now)
+    else if(!press) pointer.frame(now,cadence.pollDelay(now,hands.active()))
   }
-  if(mouse){frameToken=requestAnimationFrame(frame);return}
+  if(follow.active){frameToken=requestAnimationFrame(frame);return}
   if(desktop && state.autonomous && state.mode==='idle' && handFree() && !state.world?.conserve &&
       !panelOpen && !state.beside && !state.activity?.notice && !state.timer && !pet.classList.contains('hover')){
     hands.invite(now)
@@ -706,15 +680,17 @@ function frame(now) {
     if(canPlayAction() && gesture?.type==='pocket')playSound('rustle','action')
     if(gesture?.type==='hold')showHint(translate(language,'移开鼠标，带我走！'),2200)
   }
-  drawPrize(gesture,gesture?.type==='pocket'?view.pocketOrigin():null,macHand && hands.active())
-  const dirty=lastDraw!==state.serial || !!gesture
+  const gestureStart=gesture?.start??null
+  const dirty=lastDraw!==state.serial || gestureStart!==lastGesture
   const dizzy=gesture?.type==='dizzy' && gesture.t>1.12
   if(pet.classList.contains('hand-dizzy')!==dizzy)pet.classList.toggle('hand-dizzy',dizzy)
   if(!state.paused || dirty) stillFrames=0
-  if(stillFrames<10 && cadence.paint(state,now,dirty)) {
+  if(stillFrames<10 && cadence.paint(state,now,dirty,!!gesture)) {
     lastDraw=state.serial
+    lastGesture=gestureStart
     if(state.paused) stillFrames++
-    view.draw(state,seconds,Math.min(.12,(now-lastPaint)/1000),cadence.aim,null,mouth,gesture)
+    view.draw(state,seconds,Math.max(0,Math.min(.12,(now-lastPaint)/1000)),cadence.aim,null,mouth,gesture)
+    drawPrize(gesture,gesture?.type==='pocket'?view.pocketOrigin():null,macHand && hands.active())
     if(state.scene) drawRhythm()
     lastPaint=now
     if(lastSerial!==state.serial) {
@@ -752,33 +728,28 @@ function track(x,y,buttons=0) {
   const source=hands.move(x,y,performance.now(),area,handFree() && !buttons,h)
   if(source){startMouse(source);return}
   const hit=overLater || inQuick || overNotice || overWechat || (hover && view.hit(x,y))
-  if(hit!==lastHit) {
-    lastHit=hit
-    native('hit_test',{ignore:!hit}).catch(()=>{lastHit=!hit})
-  }
-}
-async function poll(now) {
-  reading=true
-  const before=localMotion
-  nextRead=now+cadence.pollDelay(now)
-  try {
-    const p=await native('pointer')
-    if(!mouse && visible && !flight.active() && !press && before===localMotion) track(p.x,p.y,p.buttons)
-  } catch {
-    if(mouse)return
-    nextRead=now+400
-    await native('hit_test',{ignore:false}).catch(()=>{})
-    lastHit=true
-  } finally {reading=false}
+  pointer.setHit(hit)
 }
 async function moveWindow(current) {
   current.moved=false
   current.sending=true
   try {await native('drag_pet',{grab:current.grab,finish:false})}
+  catch(error) {console.warn(error)}
   finally {current.sending=false}
 }
 
+function finishDrag(current) {
+  if(!desktop){zoom.sync();return}
+  native('drag_pet',{grab:current.grab,finish:true}).then(()=>{
+    if(state.size===640 || petW!==selectedWidth(state))return resize()
+    zoom.sync()
+  }).catch(error=>{console.warn(error);zoom.sync()})
+}
+
 function wire() {
+  canvas.addEventListener('animationend',event=>{
+    if(event.animationName==='return-home')delete pet.dataset.returning
+  })
   const viewActivity=async()=>{await pocket(true);await showActivity()}
   later.onclick=()=>action({type:'later',value:state.serial})
   wechatMark.onclick=async()=>{
@@ -836,9 +807,8 @@ function wire() {
     else if(e.key===' ') { e.preventDefault(); action({type:'random'}) }
   })
   window.addEventListener('pointermove',e=>{
-    if(mouse || press || !visible || flight.active()) return
-    localMotion++
-    if(desktop) lastPointer={x:e.clientX,y:e.clientY,buttons:e.buttons}
+    if(failed || follow.active || press || !visible || flight.active()) return
+    if(desktop) pointer.move(e.clientX,e.clientY,e.buttons)
     else {
       const rect=canvas.getBoundingClientRect()
       track(e.clientX-rect.left,e.clientY-rect.top)
@@ -848,13 +818,14 @@ function wire() {
   // The serial still prevents it from comforting a newer take of the same kind.
   const stillCurrent=p=>p.comfort!=null?p.comfort===petLife.comfortToken():p.take==null || p.take===state.serial
   canvas.onpointerdown=e=>{
-    if(mouse || e.button!==0 || e.ctrlKey || press || flight.active() || !view.hit(e.offsetX,e.offsetY)) return
+    if(failed || follow.active || e.button!==0 || e.ctrlKey || press || flight.active() || !view.hit(e.offsetX,e.offsetY)) return
     e.preventDefault()
     // A second hit elsewhere cannot be a double click. Complete the first
     // gesture before capturing the next one, including cross-zone bursts.
     if(!nearTap(e,performance.now())) confirmTap()
     const praised=praise.hidden?null:state.praise
     showHint('')
+    pointer.reset()
     const zone=view.zone(e.offsetX,e.offsetY)
     clearGesture()
     if(hands.active()){
@@ -927,11 +898,7 @@ function wire() {
       return
     }
     if(current.dragging) {
-      if(desktop) native('drag_pet',{grab:current.grab,finish:true}).then(()=>{
-        if(state.size===640 || petW!==selectedWidth(state)) resize()
-        else zoom.sync()
-      })
-      else zoom.sync()
+      finishDrag(current)
       petLife.drop(e.type==='pointerup')
       interactionSound('drop')
       previousTap=null
@@ -972,18 +939,33 @@ function wire() {
   window.addEventListener('blur',e=>{release(e);cancelTap();previousTap=null})
   window.addEventListener('resize',()=>{
     stillFrames=0; lastDraw=-1; petW=pet.clientWidth; petH=pet.clientHeight
-    if(!desktop) resize()
+    pointer.reset()
+    if(!desktop) resize().catch(console.warn)
   })
   canvas.addEventListener('webglcontextlost',e=>{ e.preventDefault(); fail(Error('WebGL context lost')) })
   canvas.addEventListener('webglcontextrestored',()=>location.reload())
 }
 function fail(error) {
-  stopMouse()
+  if(failed)return
+  failed=true
+  ready=false
+  cancelAnimationFrame(frameToken)
+  clearTimeout(press?.hold)
+  press=null
+  cancelTap()
+  follow.stop()
+  clearGesture()
+  lips.stop()
+  foley.cancel()
+  pointer.reset()
+  delete pet.dataset.ready
+  delete pet.dataset.flight
+  delete pet.dataset.returning
   console.error(error)
   $('#error').hidden=false
   $('#error button').onclick=()=>location.reload()
-  native('hit_test',{ignore:false})
-  native('ready')
+  pointer.setHit(true)
+  native('ready').catch(console.warn)
 }
 async function start() {
   if(!desktop) {
@@ -1008,9 +990,9 @@ async function start() {
     }),
     on('update-ready',version=>{ updateVersion=version; renderUpdateNotice() }),
     on('timer-wake',end=>{ if(state.timer?.status==='running' && state.timer.end===end) changeTimer({op:'tick'}) }),
-    on('monitor-changed',()=>{stopMouse();resize()}),
+    on('monitor-changed',()=>{follow.stop();resize().catch(console.warn)}),
     on('pocket-visible',open=>{
-      if(open){stopMouse();clearGesture()}
+      if(open){follow.stop();clearGesture()}
       panelOpen=open; petLife.rest(); showHint(''); update()
     }),
     on('pet-visibility',requestFlight),
@@ -1023,16 +1005,17 @@ async function start() {
     await native('hit_test',{ignore:true})
     await native('ready',{animated:true})
   }
+  if(failed)return
   ready=true
   sense()
   const selected=selectedSources(readJSON(ACTIVITY_KEY))
   if(desktop && selected.length) activity.select(selected,readJSON(PREVIEW_KEY)===true)
   schedule()
   pet.dataset.ready='true'
-  if(!state.timer && !localStorage.getItem('dora-welcome')) {
+  if(!state.timer && !local.get('dora-welcome')) {
     showHint(t('摸摸头，右键打开面板'),5200)
-    localStorage.setItem('dora-welcome','1')
+    local.set('dora-welcome','1')
   }
-  frameToken=requestAnimationFrame(frame)
+  if(visible)frameToken=requestAnimationFrame(frame)
 }
 start().catch(fail)

@@ -32,7 +32,7 @@ svg:is([data-icon="play"],[data-icon="pause"],[data-icon="next"],[data-icon="sto
 #pet[data-mouse] > :not(#actor),#pet[data-mouse] #actor > :not(canvas),
 #pet[data-flight] > :not(#actor),#pet[data-flight] #actor > :not(canvas) { display:none!important }
 #actor { position:absolute; inset:0; transform-origin:0 0 }
-canvas { width:100%; height:100%; display:block; cursor:grab; touch-action:none; outline:none }
+canvas { width:100%; height:100%; transform-origin:50% 95%; display:block; cursor:grab; touch-action:none; outline:none }
 canvas:active,#pet[data-mode="drag"] canvas { cursor:grabbing }
 #quick {
   width:clamp(32px,9cqw,48px); aspect-ratio:1; color:var(--blue); border-radius:50%; opacity:0;
@@ -511,8 +511,14 @@ html:not(:lang(zh)) #bond-moments button { flex-direction:column; align-items:fl
 #hand-tools [data-hand] {background:#f2f7fa;min-height:46px;font-weight:600;font-size:13px}
 #hand-tools [data-hand]:hover,#hand-tools [data-hand].chosen {color:white;background:var(--blue)}
 
-#pocket-prize { position:absolute; width:19%; aspect-ratio:1; pointer-events:none; filter:drop-shadow(0 1px 1px #fff) drop-shadow(0 3px 3px #17344d45) }
+#pocket-prize { position:absolute; left:0; top:0; width:19%; aspect-ratio:1; pointer-events:none; filter:drop-shadow(0 1px 1px #fff) drop-shadow(0 3px 3px #17344d45) }
 #pocket-prize svg { width:100%; height:100% }
 #pocket-prize .propeller { transform-origin:24px 12px; animation:blade .21s linear infinite }
 @keyframes blade { 50% { transform:scaleX(.4) rotate(28deg) } }
 #pet[data-gesture="hold"] .hint { z-index:1; width:max-content; max-width:94%; padding:5px 8px; white-space:normal }
+
+/* The follow window is 96 points wide. Start growing on its first full-size frame. */
+@media (min-width:128px) and (prefers-reduced-motion:no-preference) {
+  #pet[data-returning] canvas { animation:return-home .23s cubic-bezier(.22,.72,.25,1) }
+}
+@keyframes return-home { from { transform:scale(var(--return-scale)) } to { transform:scale(1) } }

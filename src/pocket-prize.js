@@ -15,7 +15,7 @@ export function pocketPrize(actor){
   actor.append(el)
   return (gesture,origin,native)=>{
     if(gesture?.type!=='pocket' || gesture.t<.26 || (native && gesture.prize!=='empty')){
-      el.hidden=true
+      if(!el.hidden)el.hidden=true
       return
     }
     const {prize,t}=gesture
@@ -28,8 +28,7 @@ export function pocketPrize(actor){
     const travel=1-(1-u)**3, arc=Math.sin(Math.PI*travel)
     const x=origin.x-origin.h*(.255*travel+.05*arc)*(1-rise*rise)
     const y=origin.y-origin.h*(.22*travel+.065*arc+.012*Math.sin(t*9)+.41*Math.sin(rise*Math.PI/2))
-    el.style.left=x+'px';el.style.top=y+'px'
-    el.style.transform='translate(-50%,-50%) rotate('+(-18*arc)+'deg) scale('+((travel+.22*arc)*(1-out))+')'
-    el.hidden=false
+    el.style.transform=`translate(${x}px,${y}px) translate(-50%,-50%) rotate(${-18*arc}deg) scale(${(travel+.22*arc)*(1-out)})`
+    if(el.hidden)el.hidden=false
   }
 }

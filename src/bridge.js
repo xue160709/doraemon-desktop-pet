@@ -4,16 +4,6 @@ import { listen, emitTo } from '@tauri-apps/api/event'
 export const desktop = isTauri()
 export const native = (name,args) => desktop ? invoke(name,args) : Promise.resolve()
 
-export function readJSON(key,fallback=null) {
-  try { const raw=localStorage.getItem(key); return raw==null?fallback:JSON.parse(raw) } catch { return fallback }
-}
-export function writeJSON(key,value) {
-  try {
-    if(value==null) localStorage.removeItem(key)
-    else localStorage.setItem(key,JSON.stringify(value))
-  } catch {}
-}
-
 // The development page puts both views in one tab. The application uses
 // independent webviews, with the pet as the sole owner of playback state.
 export async function on(name,callback) {

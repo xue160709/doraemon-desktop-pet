@@ -10,7 +10,7 @@ export function handPlay(send,{automatic=false,random=()=>Math.random()}={}) {
     if(enabled && kind)send(kind,prize)
   }
   function cancel(){
-    beat=grip=contact=null;zone='';turns=[];anchor=null;direction=0;fired=false
+    beat=grip=contact=null;zone='';turns.length=0;anchor=null;direction=0;fired=false
   }
   function enable(on,now,free){
     enabled=on;cancel();cooldown=lastTurn=0
@@ -99,7 +99,9 @@ export function handPlay(send,{automatic=false,random=()=>Math.random()}={}) {
       return launch
     }
     if(!beat || now>=beat.end){beat=null;return null}
-    return {...beat,t:(now-beat.start)/1000,u:(now-beat.start)/(beat.end-beat.start)}
+    // A pointer callback can run after this refresh's rAF timestamp.
+    const elapsed=Math.max(0,now-beat.start)
+    return {...beat,t:elapsed/1000,u:elapsed/(beat.end-beat.start)}
   }
   return {enable,move,frame,depart,invite,active:()=>enabled,cancel}
 }

@@ -14,6 +14,7 @@
     "test:upgrade:mac": "node test/update-macos.mjs",
     "release:prepare": "node scripts/release.mjs prepare",
     "test:ui": "npm run build && node test/browser.mjs",
+    "test:runtime": "npm run build && node tests/runtime-ui.mjs && node tests/follow-ui.mjs",
     "tauri": "tauri",
     "test:native": "npm run build && TAURI_CONFIG='{\"identifier\":\"com.chinesedora.desktoppet.check\"}' cargo run --manifest-path src-tauri/Cargo.toml --release --locked --features native-check",
     "test:activity": "npm run build && node --test tests/activity.test.mjs && node tests/activity-ui.mjs",

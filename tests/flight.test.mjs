@@ -150,3 +150,14 @@ test('reversing a door trip keeps the same take and cancels the hide',()=>{
   assert.deepEqual(f.events,[[2,false]])
   assert.equal(f.history.at(-1),'reversed')
 })
+
+test('an immediate quiet hide still delivers the note after an animated return',()=>{
+  const f=rig()
+  f.request(1,false,false)
+  assert.equal(f.confirm(1,false,true),true)
+  f.request(2,true)
+  f.confirm(2,true)
+  f.run(2.3)
+  assert.equal(f.history.at(-1),'returned')
+  assert.equal(f.history.filter(s=>s==='returned').length,1)
+})
