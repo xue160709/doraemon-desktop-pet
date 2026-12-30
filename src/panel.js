@@ -6,7 +6,7 @@ import {storyPanel} from './story-panel.js'
 import {activityPanel} from './activity-panel.js'
 import {waiting} from './activity.js'
 import {systemPanel} from './system-panel.js'
-import { dispatch, native, desktop, on, pocket } from './bridge.js'
+import { dispatch, native, desktop, on, observeHand, pocket } from './bridge.js'
 import { defaults, widths } from './behavior.js'
 import {feelings} from './feelings.js'
 import {lang,t} from './locale.js'
@@ -352,7 +352,7 @@ handTools.onclick=e=>{
   native('hand_cue',{kind:Number(choice.dataset.hand)})
   for(const b of handTools.querySelectorAll('[data-hand]'))b.classList.toggle('chosen',b===choice)
 }
-on('hand-state',result=>{
+observeHand(result=>{
   $('#mouse-play').setAttribute('aria-pressed',String(result===1))
   if(result!==1 && handTools.open)handTools.close()
   if(result===-2)window.alert(t('未能恢复指针，请在系统鼠标设置中重新应用指针方案'))

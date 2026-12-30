@@ -46,12 +46,17 @@ impl Gate {
         Some(self.change(!self.animated))
     }
 
-    fn accept(&mut self, generation: u32, immediate: bool) -> Option<Change> {
+    fn pending_change(&self, generation: u32, immediate: bool) -> Option<Change> {
         if !self.pending || self.generation != generation {
             return None;
         }
-        self.pending = false;
         Some(self.change(immediate))
+    }
+
+    fn complete(&mut self, generation: u32) {
+        if self.generation == generation {
+            self.pending = false;
+        }
     }
 }
 
@@ -91,10 +96,22 @@ pub fn install(app: AppHandle) {
 
 fn commit(app: &AppHandle, generation: u32, immediate: bool) -> Result<()> {
     let state = app.state::<Visibility>();
-    let Some(change) = state.gate.lock().unwrap().accept(generation, immediate) else {
+    let Some(change) = state
+        .gate
+        .lock()
+        .unwrap()
+        .pending_change(generation, immediate)
+    else {
         return Ok(());
     };
     let pet = window(app, "pet")?;
+    // A stalled renderer may not have received the hide request at all.
+    // Always hide, even if recovering a temporary follow rectangle fails.
+    let restored = if change.visible {
+        Ok(())
+    } else {
+        super::mouse::restore(&pet)
+    };
     if change.visible != pet.is_visible().map_err(err)? {
         if change.visible {
             pet.show().map_err(err)?;
@@ -102,7 +119,18 @@ fn commit(app: &AppHandle, generation: u32, immediate: bool) -> Result<()> {
             pet.hide().map_err(err)?;
         }
     }
-    app.emit_to("pet", "pet-visible", change).map_err(err)
+    app.emit_to("pet", "pet-visible", change).map_err(err)?;
+    restored?;
+    // Leave failed attempts pending for the watchdog. Never hold the gate
+    // across a window operation, or clear a newer request on its behalf.
+    state.gate.lock().unwrap().complete(generation);
+    Ok(())
+}
+
+fn commit_now(app: &AppHandle, generation: u32) -> Result<()> {
+    commit(app, generation, true).inspect_err(|_| {
+        let _ = app.state::<Visibility>().deadlines.send(generation);
+    })
 }
 
 pub fn request(app: &AppHandle, target: Option<bool>) -> Result<()> {
@@ -115,13 +143,15 @@ pub fn request(app: &AppHandle, target: Option<bool>) -> Result<()> {
         (change, gate.ready)
     };
     if !change.visible {
-        pocket(app.clone(), false)?;
+        if let Err(error) = pocket(app.clone(), false) {
+            eprintln!("Closing pocket: {error}");
+        }
     }
     if !ready {
         return Ok(());
     }
     if change.immediate || app.emit_to("pet", "pet-visibility", change).is_err() {
-        return commit(app, change.generation, true);
+        return commit_now(app, change.generation);
     }
     state
         .deadlines
@@ -139,7 +169,7 @@ pub fn ready(app: AppHandle, animated: Option<bool>) -> Result<()> {
         gate.pending = true;
         gate.generation
     };
-    commit(&app, generation, true)
+    commit_now(&app, generation)
 }
 
 #[tauri::command]
@@ -159,13 +189,32 @@ mod tests {
         assert!(!leave.visible);
         let return_early = gate.request(None).unwrap();
         assert!(return_early.visible);
-        assert_eq!(gate.accept(leave.generation, false), None);
+        assert_eq!(gate.pending_change(leave.generation, false), None);
         assert_eq!(gate.request(Some(true)), None);
         let out_again = gate.request(None).unwrap();
-        assert_eq!(gate.accept(return_early.generation, true), None);
-        assert!(!gate.accept(out_again.generation, false).unwrap().visible);
-        assert_eq!(gate.accept(out_again.generation, true), None);
+        assert_eq!(gate.pending_change(return_early.generation, true), None);
+        assert!(
+            !gate
+                .pending_change(out_again.generation, false)
+                .unwrap()
+                .visible
+        );
+        gate.complete(out_again.generation);
+        assert_eq!(gate.pending_change(out_again.generation, true), None);
         let show = gate.request(Some(true)).unwrap();
-        assert!(gate.accept(show.generation, false).unwrap().visible);
+        assert!(gate.pending_change(show.generation, false).unwrap().visible);
+    }
+    #[test]
+    fn failed_window_change_can_be_retried_and_stale_completion_is_harmless() {
+        let mut gate = Gate::default();
+        let hide = gate.request(Some(false)).unwrap();
+        // First attempt failed between reading the ticket and notifying JS.
+        assert!(gate.pending_change(hide.generation, false).is_some());
+        assert_eq!(gate.pending_change(hide.generation, true), Some(hide));
+        let show = gate.request(Some(true)).unwrap();
+        gate.complete(hide.generation);
+        assert_eq!(gate.pending_change(show.generation, true), Some(show));
+        gate.complete(show.generation);
+        assert_eq!(gate.pending_change(show.generation, true), None);
     }
 }

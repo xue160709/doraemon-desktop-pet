@@ -17,6 +17,8 @@ static HandMode symbolMode;
 static NSCursor *underlying;
 static NSPoint symbolPoint;
 static double inspectAt;
+static NSData *basePixels;
+static void (*interrupted)(int);
 static HandContext context;
 static HandOwnership ownership;
 
@@ -164,17 +166,15 @@ static NSInteger transitionFrame(NSInteger target,double now){
 static void refresh(void) {
     NSPoint p=NSEvent.mouseLocation;
     double now=NSProcessInfo.processInfo.systemUptime;
+    int wasDown=input.down;
     HandMode mode=hand_sample(&input,p.x,p.y,NSEvent.pressedMouseButtons&7,now);
     updateRole(p,now);
     BOOL explicitCue=now<cueEnd || (cueMode==HandPocket && now<cueEnd+1.45 && !input.down);
     BOOL foreign=NO;
-    NSCursor *current=nil;
-    if(now<inspectAt && selected<0 && !explicitCue && !input.down && now>=pulseEnd)return;
-    if(now>=inspectAt || selected<0 || underlying || motion.shown!=HandNormal || selected>0){
-        inspectAt=now+1./32;
-        current=NSCursor.currentSystemCursor;
+    if(inspectCursor(&inspectAt,now,wasDown!=input.down)){
+        NSCursor *current=NSCursor.currentSystemCursor;
         foreign=!matchesHand(current);
-        BOOL baseReturned=!foreign && selected>0 && sameSymbol(current,frames.firstObject);
+        BOOL baseReturned=!foreign && selected>0 && [cursorSample(current) isEqualToData:basePixels];
         BOOL replaced=selected>0 && (foreign || baseReturned);
         if(yieldCursor(&ownership,p.x,p.y,now,replaced)){
             underlying=nil;symbolMode=HandNormal;selected=-1;
@@ -191,7 +191,7 @@ static void refresh(void) {
             underlying=nil;symbolMode=HandNormal;
             if(selected<0 || baseReturned)selected=0;
         }
-    }
+    }else if(selected<0)return; // A foreign cursor still owns this interval.
     HandMode hint=symbolMode;
     if(roleHint!=HandNormal && (hint==HandNormal || hint==HandText))hint=roleHint;
     stableContext(&context,hint,p.x,p.y,now);
@@ -222,6 +222,16 @@ void pet_hand_stop(void) {
     selected=-1;
 }
 
+void pet_hand_on_interrupt(void (*callback)(int)) {
+    interrupted=callback;
+}
+
+static void stopForSessionChange(void) {
+    if(!tick && lease<0)return;
+    pet_hand_stop();
+    if(interrupted)interrupted(lease<0?0:-2);
+}
+
 int pet_hand_toggle(const unsigned char *png, size_t len) {
     NSCAssert(NSThread.isMainThread,@"main thread required");
     if (tick || lease>=0) {pet_hand_stop();return lease<0?0:-1;}
@@ -230,6 +240,8 @@ int pet_hand_toggle(const unsigned char *png, size_t len) {
         if (!source.valid) return -1;
         frames=makeFrames(source);
     }
+    if(!basePixels)basePixels=cursorSample(frames.firstObject);
+    if(!basePixels)return -1;
     if (!beginRegistry()) return -1;
     backgroundEnabled=backgroundCursor(YES);
     if (!backgroundEnabled || !installResources(frames.firstObject)) {pet_hand_stop();return -1;}
@@ -247,7 +259,7 @@ int pet_hand_toggle(const unsigned char *png, size_t len) {
             object:nil queue:nil usingBlock:^(NSNotification *n){(void)n;pet_hand_stop();}];
         for (NSString *name in @[NSWorkspaceWillSleepNotification,NSWorkspaceSessionDidResignActiveNotification])
             [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:name object:nil
-                queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){(void)n;pet_hand_stop();}];
+                queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){(void)n;stopForSessionChange();}];
     });
     return 1;
 }

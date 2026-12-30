@@ -17,7 +17,7 @@ import {message} from './clock-panel.js'
 import {lang,t} from './locale.js'
 import {preference,resolveLanguage,translate} from './i18n.js'
 import {companion,preferences,selectedWidth} from './behavior.js'
-import {desktop,native as invoke,on,pocket,publish,showActivity,publishProgress,restartUpdate} from './bridge.js'
+import {desktop,native as invoke,on,observeHand,pocket,publish,showActivity,publishProgress,restartUpdate} from './bridge.js'
 import {musicMouth} from './music-mouth.js'
 import {stage} from './stage.js'
 
@@ -983,7 +983,7 @@ async function start() {
   wire()
   await Promise.all([
     on('pet-command',action),
-    on('hand-state',value=>{
+    observeHand(value=>{
       pet.classList.toggle('native-hand',value===1)
       hands.enable(value===1,performance.now(),handFree())
       lastDraw=-1

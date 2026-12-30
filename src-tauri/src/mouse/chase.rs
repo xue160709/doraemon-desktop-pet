@@ -54,6 +54,11 @@ impl Chase {
         }
     }
 
+    pub fn rescale(&mut self, factor: f64) {
+        self.at = self.at.scaled(factor);
+        self.last_input = self.last_input.scaled(factor);
+    }
+
     pub fn step(
         &mut self,
         screen: Area,
@@ -185,6 +190,25 @@ mod tests {
     const START: Point = Point { x: 400., y: 500. };
     const FAR: Point = Point { x: 1600., y: 500. };
     const DT: f64 = 1. / 60.;
+    #[test]
+    fn switching_scale_preserves_pointer_and_returns_to_the_original_screen() {
+        let mut chase = Chase::new(HOME, START, true, false);
+        let next = Area {
+            left: 960.,
+            top: 0.,
+            right: 2880.,
+            bottom: 1080.,
+        };
+        chase.rescale(0.5);
+        assert_eq!(chase.at.x, HOME.x * 0.5);
+        let pointer = START.scaled(0.5);
+        let home = HOME.scaled(0.5);
+        chase.step(next, pointer, 0, home, DT);
+        assert_eq!(chase.input_speed, 0.);
+        let motion = chase.step(next, pointer, 0, home, 6.);
+        assert!(motion.returning && motion.done);
+    }
+
     #[test]
     fn horizontal_flick_lifts_then_lands_and_settles() {
         for hz in [30, 60, 120] {

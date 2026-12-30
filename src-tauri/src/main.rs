@@ -10,19 +10,22 @@ mod activity_check;
 
 mod activity;
 mod alarm;
-mod music;
-mod mouse;
 mod computer;
+mod display;
+mod mouse;
+mod music;
 mod updates;
 mod visibility;
 
+use display::{locate, remember, saved_screen, screen_for, Display};
 use serde::{Deserialize, Serialize};
+#[cfg(any(feature = "native-check", feature = "activity-check"))]
 use std::fs;
 use tauri::{
     image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Monitor, WebviewWindow, WindowEvent,
+    AppHandle, Emitter, Manager, Monitor, WebviewWindow, WindowEvent,
 };
 
 type Result<T> = std::result::Result<T, String>;
@@ -131,53 +134,17 @@ fn size(win: &WebviewWindow) -> Result<(f64, f64)> {
         .to_logical::<f64>(win.scale_factor().map_err(err)?);
     Ok((s.width, s.height))
 }
-fn move_to(win: &WebviewWindow, p: Point) -> Result<()> {
-    win.set_position(LogicalPosition::new(p.x.round(), p.y.round()))
-        .map_err(err)
-}
+#[cfg(feature = "native-check")]
 fn area(win: &WebviewWindow, primary: bool) -> Result<Area> {
-    let current = if primary {
-        None
-    } else {
-        win.current_monitor().map_err(err)?
-    };
-    current
-        .or(win.primary_monitor().map_err(err)?)
-        .as_ref()
-        .map(Area::from_monitor)
-        .ok_or_else(|| "No display available".into())
-}
-fn remember(win: &WebviewWindow, p: Point) -> Result<()> {
-    let dir = win.app_handle().path().app_config_dir().map_err(err)?;
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    fs::write(dir.join("position.json"), serde_json::to_vec(&p).unwrap()).map_err(|e| e.to_string())
-}
-fn saved_screen(win: &WebviewWindow) -> Result<(Area, Option<Point>)> {
-    let dir = win.app_handle().path().app_config_dir().map_err(err)?;
-    let saved = fs::read(dir.join("position.json"))
-        .ok()
-        .and_then(|s| serde_json::from_slice::<Point>(&s).ok());
-    if let Some(p) = saved {
-        for m in win.available_monitors().map_err(err)? {
-            let a = Area::from_monitor(&m);
-            // Saved positions are clamped top-left corners. The dimensions
-            // can change on launch, so a new centre might be on another screen.
-            if a.contains(p) {
-                return Ok((a, Some(p)));
-            }
-        }
-    }
-    Ok((area(win, true)?, None))
+    Ok(screen_for(win, primary)?.work)
 }
 fn place_panel(app: &AppHandle) -> Result<()> {
     let pet = window(app, "pet")?;
     let panel = window(app, "panel")?;
     let (w, h) = size(&pet)?;
     let (pw, ph) = size(&panel)?;
-    move_to(
-        &panel,
-        area(&pet, false)?.panel(position(&pet)?, w, h, pw, ph),
-    )
+    let screen = screen_for(&pet, false)?;
+    screen.place(&panel, screen.work.panel(position(&pet)?, w, h, pw, ph))
 }
 #[tauri::command]
 fn pocket(app: AppHandle, open: bool) -> Result<()> {
@@ -201,9 +168,9 @@ fn home(app: AppHandle) -> Result<()> {
     let pet = window(&app, "pet")?;
     mouse::restore(&pet)?;
     let (w, h) = size(&pet)?;
-    let screen = area(&pet, true)?;
-    let p = screen.launch_position(None, w, h);
-    move_to(&pet, p)?;
+    let screen = screen_for(&pet, true)?;
+    let p = screen.work.launch_position(None, w, h);
+    screen.set_frame(&pet, p, w, h)?;
     remember_move(&pet, p, w, screen, true)?;
     show_pet(&app)?;
     place_panel(&app)?;
@@ -231,7 +198,14 @@ struct Layout {
     offset: Point,
 }
 
-fn remember_move(win: &WebviewWindow, p: Point, width: f64, a: Area, home: bool) -> Result<()> {
+fn remember_move(
+    win: &WebviewWindow,
+    p: Point,
+    width: f64,
+    screen: Display,
+    home: bool,
+) -> Result<()> {
+    let a = screen.work;
     let anchor = win.state::<AlarmAnchor>();
     let mut normal = anchor.0.lock().unwrap();
     let saved = if let Some((ref mut origin, base)) = *normal {
@@ -244,7 +218,8 @@ fn remember_move(win: &WebviewWindow, p: Point, width: f64, a: Area, home: bool)
     } else {
         p
     };
-    remember(win, saved)
+    drop(normal);
+    remember(win, saved, screen)
 }
 
 #[tauri::command]
@@ -259,11 +234,12 @@ fn resize_pet(app: AppHandle, width: u32, display: u32, initial: bool) -> Result
     }
     let pet = window(&app, "pet")?;
     mouse::restore(&pet)?;
-    let (a, saved) = if initial {
+    let (screen, saved) = if initial {
         saved_screen(&pet)?
     } else {
-        (area(&pet, false)?, None)
+        (screen_for(&pet, false)?, None)
     };
+    let a = screen.work;
     let limit = a.width_limit();
     let base = width.min(limit) as f64;
     let w = display.min(limit) as f64;
@@ -289,16 +265,15 @@ fn resize_pet(app: AppHandle, width: u32, display: u32, initial: bool) -> Result
         (normal, old != base)
     };
     let next = a.anchored(origin, base, w);
-    pet.set_size(LogicalSize::new(w, h)).map_err(err)?;
-    move_to(&pet, next)?;
+    screen.set_frame(&pet, next, w, h)?;
     *anchor.0.lock().unwrap() = (w > base).then_some((origin, base));
     if changed {
-        remember(&pet, origin)?;
+        remember(&pet, origin, screen)?;
     }
     // Use the requested frame. OS setters may commit after this command.
     let panel = window(&app, "panel")?;
     let (pw, ph) = size(&panel)?;
-    move_to(&panel, a.panel(next, w, h, pw, ph))?;
+    screen.place(&panel, a.panel(next, w, h, pw, ph))?;
     Ok(Layout {
         limit,
         width: w,
@@ -339,10 +314,16 @@ fn pointer(window: WebviewWindow) -> Result<Pointer> {
     let origin = position(&window)?;
     #[cfg(feature = "native-check")]
     if let Some(path) = native_check::pointer_path() {
-        return Ok(Pointer { point: path, buttons: 0 });
+        return Ok(Pointer {
+            point: path,
+            buttons: 0,
+        });
     }
     Ok(Pointer {
-        point: Point { x: p.x - origin.x, y: p.y - origin.y },
+        point: Point {
+            x: p.x - origin.x,
+            y: p.y - origin.y,
+        },
         buttons: mouse::buttons(),
     })
 }
@@ -361,27 +342,31 @@ fn hit_test(window: WebviewWindow, ignore: bool) -> Result<()> {
 fn drag_pet(window: WebviewWindow, grab: Point, finish: bool) -> Result<()> {
     require_pet(&window)?;
     let (w, h) = size(&window)?;
-    let p = cursor(&window)?;
-    let mut target = Point {
+    let offset = |p: Point| Point {
         x: p.x - grab.x.clamp(0., w),
         y: p.y - grab.y.clamp(0., h),
     };
-    let mut destination = None;
-    if finish {
-        let screens = window.available_monitors().map_err(err)?;
-        let a = screens
-            .iter()
-            .map(Area::from_monitor)
-            .find(|a| a.contains(p))
-            .unwrap_or(area(&window, false)?);
-        target = a.fit(target, w, h);
-        destination = Some(a);
+    if !finish {
+        // Use the current window's scale for the drag offset. The pointer
+        // itself is always mapped back to its physical desktop position.
+        #[cfg(windows)]
+        let (p, scale) = {
+            let scale = window.scale_factor().map_err(err)?;
+            let p = window
+                .cursor_position()
+                .map_err(err)?
+                .to_logical::<f64>(scale);
+            (Point { x: p.x, y: p.y }, scale)
+        };
+        #[cfg(not(windows))]
+        let (p, scale) = (cursor(&window)?, 1.);
+        return display::place(&window, offset(p), scale);
     }
-    move_to(&window, target)?;
-    if let Some(a) = destination {
-        remember_move(&window, target, w, a, false)?;
-        place_panel(window.app_handle())?;
-    }
+    let (point, screen) = locate(&window, None)?;
+    let target = screen.work.fit(offset(point), w, h);
+    screen.place(&window, target)?;
+    remember_move(&window, target, w, screen, false)?;
+    place_panel(window.app_handle())?;
     Ok(())
 }
 // Keep the destination fixed in Cargo.toml. The webview cannot supply a URL or command.
@@ -485,6 +470,7 @@ fn main() {
             pointer,
             hit_test,
             mouse::toggle_hand,
+            mouse::hand_status,
             mouse::hand_cue,
             mouse::mouse_mode,
             mouse::mouse_step,
@@ -501,8 +487,7 @@ fn main() {
             #[cfg(target_os = "macos")]
             {
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-                extern "C" { fn pet_hand_recover(); }
-                unsafe { pet_hand_recover() }
+                mouse::install_hand(app.handle());
             }
             visibility::install(app.handle().clone());
             #[cfg(feature = "native-check")]

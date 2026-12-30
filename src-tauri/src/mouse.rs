@@ -1,9 +1,12 @@
 // A temporary window frame. No position/settings writes while following.
 use super::*;
 mod chase;
+#[cfg(any(windows, all(unix, test)))]
+mod guard;
 #[cfg(target_os = "windows")]
 pub mod windows_hand;
 use chase::{Chase, Motion};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -16,10 +19,9 @@ struct Session {
     size: (f64, f64),
     chase: Chase,
     home: Point,
-    screen: Area,
+    screen: Display,
     last: Instant,
-    scale: f64,
-    original_scale: f64,
+    original_screen: Display,
 }
 
 #[derive(Serialize)]
@@ -60,74 +62,18 @@ fn destination(screen: Area, p: Point, right: &mut bool) -> Point {
     )
 }
 
-// On Windows the pointer is reported in physical desktop coordinates. Use
-// the target monitor's scale for both the pointer and the temporary window.
-#[cfg(target_os = "windows")]
-fn locate(win: &WebviewWindow, cached: Option<(Area, f64)>) -> Result<(Point, Area, f64)> {
-    let p = win.cursor_position().map_err(err)?;
-    let logical = |scale: f64| Point {
-        x: p.x / scale,
-        y: p.y / scale,
-    };
-    if let Some((screen, scale)) = cached {
-        if screen.contains(logical(scale)) {
-            return Ok((logical(scale), screen, scale));
-        }
-    }
-    let monitor = win
-        .available_monitors()
-        .map_err(err)?
-        .into_iter()
-        .min_by_key(|m| {
-            let a = Area::from_monitor(m);
-            let q = logical(m.scale_factor());
-            ((q.x - q.x.clamp(a.left, a.right)).hypot(q.y - q.y.clamp(a.top, a.bottom))
-                * m.scale_factor()) as u64
-        })
-        .ok_or("No display available")?;
-    let scale = monitor.scale_factor();
-    Ok((logical(scale), Area::from_monitor(&monitor), scale))
-}
-
-#[cfg(not(target_os = "windows"))]
-fn locate(win: &WebviewWindow, cached: Option<(Area, f64)>) -> Result<(Point, Area, f64)> {
-    let p = cursor(win)?;
-    if let Some((a, scale)) = cached {
-        if a.contains(p) {
-            return Ok((p, a, scale));
-        }
-    }
-    let screen = win
-        .available_monitors()
-        .map_err(err)?
-        .iter()
-        .map(Area::from_monitor)
-        .min_by_key(|a| {
-            (p.x - p.x.clamp(a.left, a.right)).hypot(p.y - p.y.clamp(a.top, a.bottom)) as u64
-        })
-        .unwrap_or(area(win, false)?);
-    Ok((p, screen, 1.))
-}
-
-fn place(win: &WebviewWindow, p: Point, _scale: f64) -> Result<()> {
-    #[cfg(target_os = "windows")]
-    return win
-        .set_position(tauri::PhysicalPosition::new(
-            (p.x * _scale).round() as i32,
-            (p.y * _scale).round() as i32,
-        ))
-        .map_err(err);
-    #[cfg(not(target_os = "windows"))]
-    move_to(win, p)
-}
-
+// Restore both the rectangle and event ownership. A failed OS call leaves
+// the session available for a retry by the panel, tray or next resize.
 pub fn restore(win: &WebviewWindow) -> Result<()> {
     let state = win.state::<Follow>();
-    let mut lock = state.0.lock().unwrap();
+    let mut lock = state.0.lock().map_err(|_| "Mouse state unavailable")?;
     if let Some(s) = lock.as_ref() {
-        place(win, s.original, s.original_scale)?;
-        win.set_size(LogicalSize::new(s.size.0, s.size.1))
-            .map_err(err)?;
+        let rect = s
+            .original_screen
+            .restore(win, s.original, s.size.0, s.size.1);
+        let clicks = win.set_ignore_cursor_events(false).map_err(err);
+        rect?;
+        clicks?;
         *lock = None;
     }
     Ok(())
@@ -140,19 +86,19 @@ pub fn mouse_mode(window: WebviewWindow, enabled: bool, source: Option<String>) 
         return restore(&window);
     }
     let state = window.state::<Follow>();
-    let mut lock = state.0.lock().unwrap();
+    let mut lock = state.0.lock().map_err(|_| "Mouse state unavailable")?;
     if lock.is_some() {
         return Ok(());
     }
     let original = position(&window)?;
-    let original_scale = window.scale_factor().map_err(err)?;
+    let original_screen = screen_for(&window, false)?;
     let size = size(&window)?;
-    let (point, screen, scale) = locate(&window, None)?;
+    let (point, screen) = locate(&window, None)?;
     #[cfg(feature = "native-check")]
-    let (point, screen, scale) = if let Some(p) = native_check::chase_target() {
-        (p, area(&window, false)?, original_scale)
+    let (point, screen) = if let Some(p) = native_check::chase_target() {
+        (p, original_screen)
     } else {
-        (point, screen, scale)
+        (point, screen)
     };
     let home = Point {
         x: original.x + (size.0 - W) / 2.,
@@ -160,9 +106,11 @@ pub fn mouse_mode(window: WebviewWindow, enabled: bool, source: Option<String>) 
     };
     let temporary = matches!(source.as_deref(), Some("hand" | "copter"));
     let current = if temporary {
-        screen.fit(home, W, H)
+        screen
+            .work
+            .fit(home.scaled(original_screen.scale / screen.scale), W, H)
     } else {
-        destination(screen, point, &mut true)
+        destination(screen.work, point, &mut true)
     };
     let chase = Chase::new(
         current,
@@ -174,56 +122,60 @@ pub fn mouse_mode(window: WebviewWindow, enabled: bool, source: Option<String>) 
     window.set_ignore_cursor_events(true).map_err(err)?;
     *lock = Some(Session {
         original,
-        original_scale,
+        original_screen,
         size,
         chase,
         home,
         screen,
-        scale,
         last: Instant::now(),
     });
-    window.set_size(LogicalSize::new(W, H)).map_err(err)?;
-    place(&window, current, scale)
+    drop(lock);
+    if let Err(error) = screen.set_frame(&window, current, W, H) {
+        // Do not rely on an IPC reply reaching the WebView to undo a
+        // half-applied start (e.g. if it reloads during this command).
+        restore(&window)?;
+        return Err(error);
+    }
+    Ok(())
 }
 
 #[tauri::command]
 pub fn mouse_step(window: WebviewWindow) -> Result<Sample> {
     require_pet(&window)?;
     let state = window.state::<Follow>();
-    let mut lock = state.0.lock().unwrap();
+    let mut lock = state.0.lock().map_err(|_| "Mouse state unavailable")?;
     let s = lock.as_mut().ok_or("Mouse mode ended")?;
-    let (point, screen, scale) = locate(&window, Some((s.screen, s.scale)))?;
+    let (point, screen) = locate(&window, Some(s.screen))?;
     #[cfg(feature = "native-check")]
-    let (point, screen, scale) = if let Some(p) = native_check::chase_target() {
-        (p, s.screen, s.scale)
-    } else {
-        (point, screen, scale)
-    };
+    let test_target = native_check::chase_target();
+    #[cfg(feature = "native-check")]
+    let (point, screen) = test_target.map_or((point, screen), |p| (p, s.screen));
     let before = s.chase.at;
-    let changed = scale != s.scale;
+    let changed = screen.scale != s.screen.scale;
     if changed {
-        s.chase.at.x *= s.scale / scale;
-        s.chase.at.y *= s.scale / scale;
+        s.chase.rescale(s.screen.scale / screen.scale);
     }
-    s.scale = scale;
     s.screen = screen;
     let now = Instant::now();
     let buttons = buttons();
     #[cfg(feature = "native-check")]
-    let buttons = if native_check::chase_target().is_some() {
-        0
-    } else {
-        buttons
-    };
-    let motion = s
-        .chase
-        .step(screen, point, buttons, s.home, (now - s.last).as_secs_f64());
+    let buttons = if test_target.is_some() { 0 } else { buttons };
+    let motion = s.chase.step(
+        screen.work,
+        point,
+        buttons,
+        s.home.scaled(s.original_screen.scale / screen.scale),
+        (now - s.last).as_secs_f64(),
+    );
     s.last = now;
     let next = s.chase.at;
-    if !motion.done
-        && (changed || next.x.round() != before.x.round() || next.y.round() != before.y.round())
-    {
-        place(&window, next, scale)?;
+    if !motion.done {
+        let physical = |p: Point| ((p.x * screen.scale).round(), (p.y * screen.scale).round());
+        if changed {
+            screen.set_frame(&window, next, W, H)?;
+        } else if physical(next) != physical(before) {
+            screen.place(&window, next)?;
+        }
     }
     Ok(Sample {
         point,
@@ -254,6 +206,43 @@ fn flips_at_edges_without_flapping() {
 }
 
 // Cocoa owns the cursor independently of both WebViews, including while the pet sleeps.
+static HAND_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+pub fn hand_status() -> bool {
+    HAND_ACTIVE.load(Ordering::Acquire)
+}
+
+#[cfg(any(target_os = "macos", windows))]
+fn publish_hand(app: &AppHandle, result: i32) {
+    HAND_ACTIVE.store(result == 1, Ordering::Release);
+    let _ = app.emit_to("panel", "hand-state", result);
+    let _ = app.emit_to("pet", "hand-state", result);
+}
+
+#[cfg(target_os = "macos")]
+pub fn install_hand(app: &AppHandle) {
+    static OWNER: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
+    extern "C" fn interrupted(result: i32) {
+        if let Some(app) = OWNER.get() {
+            publish_hand(app, result);
+        }
+    }
+    extern "C" {
+        fn pet_hand_on_interrupt(callback: extern "C" fn(i32));
+        #[cfg(not(any(feature = "native-check", feature = "activity-check")))]
+        fn pet_hand_recover();
+    }
+    let _ = OWNER.set(app.clone());
+    // The notification runs on the AppKit main queue. Only the function
+    // pointer is retained by Objective-C. Test webviews use isolated profiles.
+    unsafe {
+        pet_hand_on_interrupt(interrupted);
+        #[cfg(not(any(feature = "native-check", feature = "activity-check")))]
+        pet_hand_recover();
+    }
+}
+
 #[cfg(target_os = "macos")]
 pub fn stop_hand() {
     extern "C" {
@@ -273,8 +262,7 @@ pub fn toggle_hand(app: AppHandle) -> Result<()> {
             }
             static IMAGE: &[u8] = include_bytes!("../../dist/hand-cursor.png");
             let result = unsafe { pet_hand_toggle(IMAGE.as_ptr(), IMAGE.len()) };
-            let _ = handle.emit_to("panel", "hand-state", result);
-            let _ = handle.emit_to("pet", "hand-state", result);
+            publish_hand(&handle, result);
         })
         .map_err(err)
     }

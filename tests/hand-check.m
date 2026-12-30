@@ -2,6 +2,11 @@
 #define PET_NATIVE_CHECK
 #import "../src-tauri/hand.m"
 #include <assert.h>
+static int resets;
+static void didStop(int result) {
+    assert(result==0);
+    resets++;
+}
 int main(int argc, const char **argv) {
     @autoreleasepool {
         HandInput s={0};
@@ -29,6 +34,13 @@ int main(int argc, const char **argv) {
         assert(roleMode(@"AXTextArea",nil,NO)==HandText);
         assert(roleMode(@"AXButton",nil,NO)==HandHover);
         assert(roleMode(@"AXGroup",nil,YES)==HandWait);
+        double next=0;
+        int probes=0;
+        for(int i=0;i<1200;i++)probes+=inspectCursor(&next,i/120.,0);
+        assert(probes==300);
+        assert(inspectCursor(&next,9.999,1));
+        assert(!inspectCursor(&next,10.001,0));
+        NSLog(@"PASS %d ownership checks for 1200 timer ticks, immediate button check",probes);
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
         [NSApp finishLaunching];
@@ -96,7 +108,16 @@ int main(int argc, const char **argv) {
         assert(motion.shown==HandSearch && motion.progress==1);
         motion=(ToolMotion){0};
         NSLog(@"PASS nine transitions, reversal, replacement and fixed hotspot");
-        if(argc>1 && !strcmp(argv[1],"motion"))return 0;
+        if(argc>1 && !strcmp(argv[1],"motion")){
+            // Model the session notification without installing a cursor.
+            pet_hand_on_interrupt(didStop);
+            tick=[NSTimer timerWithTimeInterval:1 repeats:NO block:^(NSTimer *timer){(void)timer;}];
+            stopForSessionChange();
+            stopForSessionChange();
+            assert(resets==1 && !tick);
+            NSLog(@"PASS one reset notification for an interrupted active session");
+            return 0;
+        }
         if (argc>1 && !strcmp(argv[1],"abandon")) {
             NSData *data=[NSData dataWithContentsOfFile:@"dist/hand-cursor.png"];
             int started=pet_hand_toggle(data.bytes,data.length);

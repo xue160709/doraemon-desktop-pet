@@ -10,6 +10,17 @@ export async function on(name,callback) {
   if(desktop) return listen(name,event=>callback(event.payload))
   window.addEventListener(name,e=>callback(e.detail))
 }
+// A language change can recreate either WebView while the native cursor
+// remains active. Subscribe first so a late snapshot cannot undo a toggle.
+export async function observeHand(callback) {
+  let changed=false
+  const unlisten=await on('hand-state',value=>{changed=true;callback(value)})
+  if(desktop) {
+    const active=await native('hand_status').catch(()=>undefined)
+    if(!changed && typeof active==='boolean')callback(active?1:0)
+  }
+  return unlisten
+}
 function send(target,name,detail) {
   if(desktop) return emitTo(target,name,detail)
   window.dispatchEvent(new CustomEvent(name,{detail}))

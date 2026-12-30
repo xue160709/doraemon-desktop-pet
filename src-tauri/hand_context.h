@@ -91,6 +91,7 @@ static void handPulse(HandMode mode,double length) {
     if((mode==HandScrollUp || mode==HandScrollDown) && now<pulseEnd &&
        (pulseMode==HandScrollUp || pulseMode==HandScrollDown))return;
     pulseStart=now;pulseEnd=now+length;pulseMode=mode;
+    inspectAt=0;
 }
 static void handEvent(NSEvent *e) {
     if(e.type==NSEventTypeScrollWheel) {
@@ -123,6 +124,7 @@ void pet_hand_cue(int kind,int prize) {
     const double lengths[]={0,.42,.65,.32,.46,.68,.20};
     if(kind>=7)ownership=(HandOwnership){0};
     cueMode=cues[kind];cueStart=NSProcessInfo.processInfo.systemUptime;
+    inspectAt=0;
     cueEnd=cueStart+(kind>=7?2.2:lengths[kind]);
     if(cueMode==HandPocket){
         // The pet and the cursor share one draw. A preview never starts a walk.

@@ -1,12 +1,14 @@
 // The process that owns the backup must outlive an unexpected WebView/app
 // exit. Use a private pipe, no files, registry settings or input hooks.
-use super::{AppHandle, Emitter, Image, Mutex};
+use super::{guard::Guard, publish_hand, AppHandle, Image, Mutex};
 use std::io::{Read, Write};
 use std::os::windows::process::CommandExt;
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
+use std::time::Duration;
 
 const FLAG: &str = "--round-cursor-guard";
-static GUARD: Mutex<Option<Child>> = Mutex::new(None);
+static GUARD: Mutex<Option<Guard>> = Mutex::new(None);
+const RESTORE_TIMEOUT: Duration = Duration::from_secs(1);
 
 pub fn guard_mode() -> bool {
     if std::env::args_os().nth(1).as_deref() != Some(std::ffi::OsStr::new(FLAG)) {
@@ -41,45 +43,34 @@ pub fn guard_mode() -> bool {
     true
 }
 
-fn start() -> std::io::Result<Child> {
-    let mut child = Command::new(std::env::current_exe()?)
+fn start() -> std::io::Result<Guard> {
+    let child = Command::new(std::env::current_exe()?)
         .arg(FLAG)
         .creation_flags(0x08000000) // CREATE_NO_WINDOW
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()?;
-    let mut ack = [0];
-    let ready = child
-        .stdin
-        .as_mut()
-        .unwrap()
-        .write_all(&[1])
-        .and_then(|_| child.stdout.as_mut().unwrap().read_exact(&mut ack));
-    if ready.is_err() || ack != [1] {
-        let _ = child.wait();
-        return Err(std::io::Error::other("Could not activate round cursor"));
-    }
-    Ok(child)
-}
-
-fn finish(mut child: Child) -> bool {
-    drop(child.stdin.take());
-    child.wait().is_ok_and(|status| status.success())
+    Guard::start(child, Duration::from_secs(5))
 }
 
 pub fn stop() {
-    if let Some(child) = GUARD.lock().unwrap().take() {
-        finish(child);
+    // If startup is still running, process exit closes the pipe as well.
+    if let Ok(mut guard) = GUARD.try_lock() {
+        if let Some(child) = guard.take() {
+            child.stop(RESTORE_TIMEOUT);
+        }
     }
 }
 
 pub fn toggle(app: AppHandle) {
     // Don't stall the window thread during helper startup.
     std::thread::spawn(move || {
-        let mut guard = GUARD.lock().unwrap();
+        let Ok(mut guard) = GUARD.try_lock() else {
+            return;
+        };
         let result = if let Some(child) = guard.take() {
-            if finish(child) {
+            if child.stop(RESTORE_TIMEOUT) {
                 0
             } else {
                 -2
@@ -90,8 +81,6 @@ pub fn toggle(app: AppHandle) {
         } else {
             -1
         };
-        drop(guard);
-        let _ = app.emit_to("panel", "hand-state", result);
-        let _ = app.emit_to("pet", "hand-state", result);
+        publish_hand(&app, result);
     });
 }

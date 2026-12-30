@@ -11,6 +11,14 @@ typedef struct {
     int down,drag,started,wasDrag;
 } HandInput;
 
+// Button tracking and the reveal animation run at the timer rate. Reading
+// and rasterizing the system cursor only needs its own slower clock.
+static int inspectCursor(double *next,double now,int changed) {
+    if(!changed && now<*next)return 0;
+    *next=now+1./32;
+    return 1;
+}
+
 static HandMode hand_sample(HandInput *s,double x,double y,int down,double now) {
     double dx=x-s->x,dy=y-s->y,distance=hypot(dx,dy);
     if (!s->started || now-s->stamp>.5) {

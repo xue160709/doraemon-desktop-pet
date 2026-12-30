@@ -89,21 +89,30 @@ int pet_arrow_stop(void) {
         DestroyCursor(backup);
         backup = NULL;
     }
+    installed = 0;
     if (session) CloseHandle(session);
     session = NULL;
     return restored;
 }
 
 int pet_arrow_start(const BYTE *rgba, UINT width) {
-    if (!rgba || width != 176) return 0;
+    if (!rgba || width != 176 || session) return 0;
     session = CreateMutexW(NULL, FALSE, L"Local\\ChineseDora.RoundCursor.v1");
-    if (!session || GetLastError() == ERROR_ALREADY_EXISTS) return 0;
+    if (!session) return 0;
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+        pet_arrow_stop();
+        return 0;
+    }
     HCURSOR original = arrow();
-    if (!original || !(backup = CopyCursor(original))) return 0;
+    if (!original || !(backup = CopyCursor(original))) {
+        pet_arrow_stop();
+        return 0;
+    }
     HCURSOR hand = make_hand(rgba, width);
     if (!hand || !SetSystemCursor(hand, OCR_NORMAL)) {
         DestroyCursor(backup);
         backup = NULL;
+        pet_arrow_stop();
         return 0;
     }
     installed = fingerprint(arrow());
