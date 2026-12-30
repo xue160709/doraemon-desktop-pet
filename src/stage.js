@@ -50,7 +50,7 @@ export async function stage(canvas) {
   }
   const loading = Promise.all([
     fetchGlb('pet.glb', '无法读取动作模型'),
-    Promise.all(scenes.map(r => fetchGlb('story/' + r.file, r.id))),
+    fetchGlb('story/' + __CATALOG__.takes.file, '无法读取剧情动作'),
     Promise.all(props.map(r => fetchGlb('story/' + r.file, r.id)))
   ])
   // Prepare the HDR lighting while the model and clips are in flight.
@@ -59,7 +59,7 @@ export async function stage(canvas) {
   renderer.setClearColor(0, 0)
   renderer.debug.onShaderError = (gl, p, vs, fs) => { throw Error(gl.getProgramInfoLog(p) + ' ' + gl.getShaderInfoLog(vs) + ' ' + gl.getShaderInfoLog(fs)) }
   studioLight(renderer, scene)
-  const [mainGltf, storyGltfs, propGltfs] = await loading
+  const [mainGltf, storyGltf, propGltfs] = await loading
   const { scene: model, animations } = mainGltf
   if (animations.length !== moves.length || animations.some((a, i) => a.name !== moves[i].id || Math.abs(a.duration - moves[i].duration) > .001))
     throw new Error('动画与目录不一致')
@@ -81,8 +81,9 @@ export async function stage(canvas) {
   scene.matrixWorldAutoUpdate = false
   scene.updateMatrixWorld(true)
   const clips = animations.map(a => lazySampler(model, a))
+  if (storyGltf.animations.length !== scenes.length) throw Error('剧情动作数量与目录不一致')
   const takes = new Map(scenes.map((row, i) => {
-    const clip = storyGltfs[i].animations[0]
+    const clip = storyGltf.animations[i]
     if (clip.name !== row.id || Math.abs(clip.duration - row.duration) > .001) throw Error('剧情动作绑定不一致 ' + row.id)
     return [row.id, { move: row, sample: lazySampler(model, clip) }]
   }))

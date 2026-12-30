@@ -4,11 +4,12 @@ import {readFileSync} from 'node:fs'
 import {Euler,Quaternion,MathUtils} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 
-const {scenes}=JSON.parse(readFileSync('dist/catalog.json'))
-async function atPose(id) {
+const {scenes,takes}=JSON.parse(readFileSync('dist/catalog.json'))
+const file=readFileSync('dist/story/'+takes.file)
+const {animations}=await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.length),'')
+function atPose(id) {
   const row=scenes.find(clip=>clip.id===id)
-  const file=readFileSync('dist/story/'+row.file)
-  const {animations:[clip]}=await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.length),'')
+  const clip=animations.find(take=>take.name===id)
   const rotation=(name,seconds)=>{
     const q=clip.tracks.find(t=>t.name===name+'.quaternion').createInterpolant().evaluate(seconds)
     return new Euler().setFromQuaternion(new Quaternion().fromArray(q)).toArray().slice(0,3).map(MathUtils.radToDeg)
@@ -16,10 +17,10 @@ async function atPose(id) {
   return {row,rotation}
 }
 
-test('peeking and offering a hand retain a slight tilt without twisting the pocket',async()=>{
+test('peeking and offering a hand retain a slight tilt without twisting the pocket',()=>{
   const poses={}
   for(const id of ['SulkPeek','HandRetry','HandRetryL']) {
-    const {row,rotation}=await atPose(id)
+    const {row,rotation}=atPose(id)
     const torso=rotation('Spine',row.posterAt)
     const head=rotation('Head',row.posterAt)
     assert.ok(Math.abs(torso[1])<7 && Math.abs(torso[2])<1.5,id)

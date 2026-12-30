@@ -81,9 +81,10 @@ test('the actual hand and microphone stay raised through breaths and three loop 
   const {micBridge}=await import('../src/singing.js')
   const {Vector3}=await import('three')
   const load=file=>new GLTFLoader().parseAsync(Uint8Array.from(readFileSync('dist/'+file)).buffer,'')
-  const [{scene:model},{animations:[take]},mic]=await Promise.all([
-    load('pet.glb'),load('story/'+sing.file),load('story/'+catalog.props.find(p=>p.id==='Microphone').file)
+  const [{scene:model},{animations},mic]=await Promise.all([
+    load('pet.glb'),load('story/'+catalog.takes.file),load('story/'+catalog.props.find(p=>p.id==='Microphone').file)
   ])
+  const take=animations.find(clip=>clip.name===sing.id)
   const hand=model.getObjectByName('Hand_R')
   hand.add(mic.scene)
   const root=mic.scene.getObjectByName('StageMicRoot')

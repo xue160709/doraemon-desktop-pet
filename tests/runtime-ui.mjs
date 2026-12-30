@@ -2,7 +2,7 @@
 // are synthetic, so IPC and GL submission counts don't depend on host load.
 import assert from 'node:assert/strict'
 import {displayClock} from './frame-clock.mjs'
-import {browser,page,errors,open} from '../test/view.mjs'
+import {browser,page,errors,open,catalog} from '../test/view.mjs'
 
 // Switch Chrome's viewport density while the pet is paused. A resize must
 // redraw the pose even after normal scene rendering has gone to sleep.
@@ -71,7 +71,15 @@ try {
       }
     }
   })
+  const models=[]
+  page.on('request',request=>{
+    const path=new URL(request.url()).pathname
+    if(path.endsWith('.glb'))models.push(path)
+  })
   await open()
+  const expected=['/pet.glb','/story/'+catalog.takes.file,...catalog.props.map(p=>'/story/'+p.file)]
+  assert.deepEqual(models.sort(),expected.sort(),'fetch the shared rig and each prop only once')
+  console.log('Startup GLB requests:',models.length)
   const result=await page.evaluate(async()=>{
     const pet=document.querySelector('#pet')
     const gl=document.querySelector('canvas').getContext('webgl2')

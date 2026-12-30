@@ -1,6 +1,7 @@
 import {handCursor} from './hand-cursor.mjs'
+import {packTakes} from './pack-takes.mjs'
 import { build, context } from 'esbuild'
-import { cp, mkdir, readFile, readdir, writeFile, copyFile, unlink } from 'node:fs/promises'
+import { cp, mkdir, readFile, readdir, realpath, writeFile, copyFile, unlink } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -54,6 +55,7 @@ function bindings(model,clip) {
   }).sort()
 }
 const rig=bindings(doc,doc.animations[0])
+const takes=[]
 const ids=new Set(catalog.moves.map(m=>m.id))
 const propIds=new Set(pack.props.map(p=>p.id))
 assert.equal(propIds.size,pack.props.length)
@@ -66,6 +68,7 @@ for(const scene of pack.clips) {
   assert.equal(source.animations[0].name,scene.id)
   assert.equal(source.animations[0].channels.length,pack.target.tracks)
   assert.deepEqual(bindings(source,source.animations[0]),rig,'剧情动作绑定不一致 '+scene.id)
+  takes.push({source,bytes,file:scene.file})
   for(const id of scene.props??[]) assert.ok(propIds.has(id),scene.id+' 缺少 '+id)
   if(scene.window) assert.ok(scene.window[0]>=0 && scene.window[0]<scene.window[1] && scene.window[1]<=scene.duration)
   for(const [i,m] of scene.markers.entries())
@@ -81,7 +84,9 @@ for(const prop of pack.props) {
   assert.deepEqual(prop.clips,pack.clips.filter(t=>t.props?.includes(prop.id)).map(t=>t.id))
 }
 catalog.props=pack.props
-catalog.scenes=pack.clips
+// The source manifest still refers to individual editable files. The app
+// loads one immutable GLB, with its own size and digest, for all takes.
+catalog.scenes=pack.clips.map(({file,bytes,sha256,...scene})=>scene)
 const sing=pack.clips.find(s=>s.id==='Sing')
 assert.deepEqual(sing.expressions.map(e=>e.id),['Hum','Lilt','HighNote'])
 assert.equal(sing.markers.filter(m=>m.event==='sing.note').length,13)
@@ -93,7 +98,7 @@ for(const {label,at,face} of sing.expressions) {
   await copyFile(resolve(dir,file),resolve('dist',file))
   catalog.faces.push(label)
 }
-await cp('assets/story','dist/story',{recursive:true})
+await cp('assets/story/props','dist/story/props',{recursive:true})
 // Private story takes share the supplied skeleton without renumbering the
 // public action grid, pinned faces or the three singing mouth positions.
 assert.equal(catalog.faces.length+6,firstFeelingFace)
@@ -107,14 +112,12 @@ assert.deepEqual(catalog.affect.slice(0,8).map(m=>m.id).sort(),
   ['InviteSoft','MakePeace','NuzzleL','NuzzleR','PointClue','QuietCompany','ReceiveGift','Recognize'])
 assert.deepEqual(catalog.affect.slice(8).map(m=>[m.id,m.label]),feelings.map(f=>[f.id,f.label]))
 for(const {next} of feelings) for(const id of next) assert.ok(catalog.moves.some(m=>m.id===id),id)
-await mkdir('dist/story/affect',{recursive:true})
 for(const scene of catalog.affect) {
   assert.ok(!ids.has(scene.id) && scene.duration>0)
   assert.ok(scene.poster>0 && scene.poster<1,scene.id)
   for(const [i,m] of scene.markers.entries())
     assert.ok(m.event && m.at>=0 && m.at<=scene.duration && (!i || m.at>=scene.markers[i-1].at),scene.id)
   ids.add(scene.id)
-  scene.file='affect/'+scene.id+'.glb'
   const bytes=await readFile(resolve(dir,'rig/affect/baked',scene.id+'.glb'))
   const source=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
   assert.equal(source.animations[0].name,scene.id)
@@ -128,8 +131,11 @@ for(const scene of catalog.affect) {
     scene.contact=scene.markers.find(m=>m.event==='gift.receive')?.at
     assert.ok(scene.contact>0 && scene.contact<scene.duration)
   }
-  await writeFile(resolve('dist/story',scene.file),bytes)
+  takes.push({source,bytes,file:'affect/'+scene.id+'.glb'})
 }
+const packed=packTakes(takes)
+catalog.takes={file:'takes.glb',bytes:packed.length,sha256:hash(packed)}
+await writeFile(resolve('dist/story',catalog.takes.file),packed)
 await writeFile('dist/pet.glb',glb)
 await writeFile('dist/hand-cursor.png',await handCursor(glb))
 await writeFile('dist/catalog.json',JSON.stringify(catalog))
@@ -154,5 +160,16 @@ if(serve) {
     const path=resolve('dist',file.name)
     if(!outputs.has(path)) await unlink(path)
   }
+  // Retire only exact copies from the older per-clip build. Files with
+  // different contents and the original assets are never removed.
+  async function removeOldCopy(file,bytes) {
+    const path=resolve('dist/story',file)
+    try {
+      if(await realpath(path)===path && (await readFile(path)).equals(bytes))await unlink(path)
+    } catch(e) {if(e.code!=='ENOENT')throw e}
+  }
+  for(const {file,bytes} of takes)await removeOldCopy(file,bytes)
+  for(const file of ['manifest.json','door-mask.mjs','visibility.mjs'])
+    await removeOldCopy(file,await readFile(resolve(dir,'story',file)))
 }
 console.log(`已接入 ${catalog.moves.length} 段动作、${catalog.faces.length} 种表情、${catalog.scenes.length} 段剧情动作、${catalog.affect.length} 段互动动作、${catalog.affectFaces.length} 种互动表情、${catalog.props.length} 件道具。`)
