@@ -131,6 +131,33 @@ try {
   assert.equal(result.moving.paint,120)
   await checkBufferResize()
 
+  // Replay one delayed first frame, then sample the actual silhouette at
+  // 1.12 seconds as in the native reversible-flight check.
+  const climb=await page.evaluate(async()=>{
+    const random=Math.random
+    Math.random=()=>.25
+    try {send('pet-visibility',{generation:10,visible:false})}
+    finally {Math.random=random}
+    const canvas=document.querySelector('canvas'),gl=canvas.getContext('webgl2')
+    const pixels=new Uint8Array(canvas.width*canvas.height*4)
+    const sole=()=>{
+      gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+      for(let i=3;i<pixels.length;i+=4)if(pixels[i]>145)return Math.floor(i/(4*canvas.width))/canvas.height
+      return 1
+    }
+    await runFrames(1,1.25)
+    const first=sole()
+    await runFrames(20,62.5)
+    const height=sole()
+    send('pet-visibility',{generation:11,visible:true})
+    send('pet-visible',{generation:11,visible:true,immediate:false})
+    await runFrames(140)
+    return {first,height,landed:sole(),moving:!!document.querySelector('#pet').dataset.flight}
+  })
+  console.log('Delayed outbound and reversed landing',climb)
+  assert.ok(climb.first<.12 && climb.height>.12 && climb.height<1)
+  assert.ok(!climb.moving && climb.landed<.11)
+
   // Lose the context during a flight, when the pet is click-through and the
   // normal overlays are suppressed. No late frame may hide the reload button.
   const lost=await page.evaluate(async()=>{

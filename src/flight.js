@@ -4,11 +4,12 @@ import {visibilityFlight} from '../assets/story/visibility.mjs'
 // hidden. Host tickets protect the OS window. The clip clock owns reversals.
 export function flightDirector({draw,commit,cue,land,leave,scores,doors,random=()=>Math.random()}) {
   let clock=visibilityFlight(true), ticket=0, waiting=false, airborne=false
-  let visible=true, moving=false, confirmedTicket=-1
+  let visible=true, moving=false, confirmedTicket=-1, lag=0
   function request(message,animated) {
     const {generation,visible:wanted}=message
     if(generation<=ticket) return
     ticket=generation
+    lag=0
     waiting=false
     if(!animated || (!visible && !wanted)) {
       clock=visibilityFlight(wanted)
@@ -53,9 +54,15 @@ export function flightDirector({draw,commit,cue,land,leave,scores,doors,random=(
     }
     return true
   }
-  function step(dt) {
+  function step(elapsed) {
     const from=clock.current()
     if(!from.moving || waiting) return
+    // A slow first draw (e.g. compiling the rotor shader) shouldn't shift
+    // the entire flight past its window deadline. Spread late time across
+    // subsequent frames. Never replay a long suspension or a cancelled trip.
+    const available=elapsed>1 ? .15 : Math.min(1,lag+elapsed)
+    const dt=Math.min(.15,available)
+    lag=available-dt
     const frame=clock.advance(dt)
     draw(frame,dt,clock.applyRotor)
     // While braking, the incoming playhead can briefly run backwards.

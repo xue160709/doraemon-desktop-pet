@@ -142,6 +142,8 @@ function requestFlight(message) {
   pointer.setHit(false)
   const animate=state.effects && !state.world?.quiet
   if(animate && canPlayAction() && (visible || message.visible)) prepareSound()
+  // Time before this request belongs to the previous pose or direction.
+  lastTick=performance.now()
   flight.request(message,animate)
 }
 function windowChanged(message) {
@@ -625,7 +627,7 @@ function frame(now) {
   lastTick=now
   if(flight.active()) {
     lips.stop()
-    flight.step(dt)
+    flight.step(elapsed)
     if(!flight.current().hidden) frameToken=requestAnimationFrame(frame)
     return
   }

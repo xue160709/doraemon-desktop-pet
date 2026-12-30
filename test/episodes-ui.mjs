@@ -14,6 +14,7 @@ try {
         duet:{day,ending:'head',asked:day}}))
     }
     let time=1200,token=0
+    performance.now=()=>time
     const q=new Map()
     window.requestAnimationFrame=callback=>{q.set(++token,callback);return token}
     window.cancelAnimationFrame=id=>q.delete(id)
