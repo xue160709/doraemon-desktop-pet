@@ -75,7 +75,9 @@ try {
   await point(81,279)
   await wait('[data-gesture=hold]')
   await advance(250)
-  await snap('follow-hold')
+  // In real time, capture can stall sampling past the 250 ms suspension
+  // threshold. Keep the screenshots on the controlled-clock run.
+  if(!realtime)await snap('follow-hold')
   assert.deepEqual(await commands(),[])
   await point(-80,250)
   await waitForMode('hand')
@@ -132,7 +134,7 @@ try {
     await point(width*side,height*.775)
     await wait('[data-gesture=hold]')
     await advance(250)
-    await snap('follow-'+width)
+    if(!realtime)await snap('follow-'+width)
     assert.ok(await page.locator('.hint').evaluate(el=>el.offsetHeight<36),'hold hint fits above the head')
     await point(width*side,height*.775,1)
     await wait('#pet:not([data-gesture])')

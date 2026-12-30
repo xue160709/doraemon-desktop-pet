@@ -4,6 +4,39 @@ import assert from 'node:assert/strict'
 import {displayClock} from './frame-clock.mjs'
 import {browser,page,errors,open} from '../test/view.mjs'
 
+// Switch Chrome's viewport density while the pet is paused. A resize must
+// redraw the pose even after normal scene rendering has gone to sleep.
+async function checkBufferResize() {
+  const device=await page.context().newCDPSession(page)
+  await page.evaluate(async()=>{
+    send('pet-command',{type:'sequence'})
+    await runFrames(4)
+    send('pet-command',{type:'pause'})
+    await runFrames(50)
+    if(document.querySelector('#pet').dataset.paused!=='true')throw Error('Expected paused pose')
+    const canvas=document.querySelector('canvas')
+    window.dimensions=[]
+    new MutationObserver(records=>dimensions.push(...records.map(r=>r.attributeName)))
+      .observe(canvas,{attributes:true,attributeFilter:['width','height']})
+  })
+  for(const [width,deviceScaleFactor] of [[256,2],[320,2],[320,1.5],[256,1.5]]){
+    const height=width*1.125
+    await device.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor,mobile:false})
+    await page.evaluate(()=>runFrames(32))
+    await page.waitForFunction(w=>document.querySelector('canvas').width===w,width*deviceScaleFactor,{polling:50})
+    const result=await page.evaluate(()=>{
+      const canvas=document.querySelector('canvas'),gl=canvas.getContext('webgl2')
+      const pixel=new Uint8Array(4)
+      gl.readPixels(canvas.width/2,canvas.height/2,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+      return {height:canvas.height,writes:dimensions.splice(0),opaque:pixel[3]>145}
+    })
+    assert.deepEqual(result,{height:height*deviceScaleFactor,writes:['width','height'],opaque:true})
+  }
+  await device.send('Emulation.clearDeviceMetricsOverride')
+  await device.detach()
+  await page.evaluate(()=>send('pet-command',{type:'stop'}))
+}
+
 try {
   await page.setViewportSize({width:256,height:288})
   await page.addInitScript(displayClock)
@@ -87,6 +120,7 @@ try {
   assert.ok(result.follow.paint>=27 && result.follow.paint<=29)
   assert.equal(result.follow.mouse_step,120)
   assert.equal(result.moving.paint,120)
+  await checkBufferResize()
 
   // Lose the context during a flight, when the pet is click-through and the
   // normal overlays are suppressed. No late frame may hide the reload button.
@@ -120,5 +154,5 @@ try {
   assert.equal(await page.locator('#mouse-play').getAttribute('aria-pressed'),'false')
   assert.equal(await page.evaluate(()=>document.querySelector('#auto-check').getAttribute('aria-checked')),'false')
   assert.deepEqual(errors,[])
-  console.log('PASS frame budgets, context loss, unavailable storage and cursor state after reload or sleep')
+  console.log('PASS frame budgets, density and size changes, context loss, unavailable storage and cursor state after reload or sleep')
 } finally {await browser.close()}

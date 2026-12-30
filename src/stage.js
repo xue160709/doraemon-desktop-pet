@@ -142,22 +142,35 @@ export async function stage(canvas) {
   let offered = false, width = 0, h = 0, prevKey, blend = 0, yaw = 0, gazeX = 0, gazeY = 0
   let nextBlink = 3.7, eyeX = 0, eyeY = 0, standing = false, hitX = -1, hitY = -1
 
+  const density = () => clamp(window.devicePixelRatio, 1.5, 2)
   function resize() {
-    width = canvas.clientWidth; h = canvas.clientHeight
-    renderer.setPixelRatio(clamp(window.devicePixelRatio, 1.5, 2))
-    renderer.setSize(width, h, false)
+    const w = canvas.clientWidth, height = canvas.clientHeight
+    const ratio = density()
+    if (!w || !height || (w === width && height === h && ratio === renderer.getPixelRatio())) return false
+    width = w; h = height
+    // setPixelRatio calls setSize internally. Resize the buffer once at
+    // the new dimensions instead of first clearing a full-size old one.
+    renderer.setDrawingBufferSize(width, h, ratio)
     camera.top = HEIGHT / 2; camera.bottom = -camera.top
     camera.right = camera.top * width / h; camera.left = -camera.right
     camera.updateProjectionMatrix(); hitX = -1
+    return true
   }
-  resize()
-  new ResizeObserver(()=>{
-    if (canvas.clientWidth === width && canvas.clientHeight === h) return
-    resize()
+  function repaint() {
     // Resizing clears the WebGL buffer after the frame callback. Repaint
     // the current pose immediately, including during paused reminders.
-    renderer.render(scene, camera)
-  }).observe(canvas)
+    if (resize()) renderer.render(scene, camera)
+  }
+  // A move between screens can change density without a resize or a media
+  // query event. Use the existing visible-window clock, even while paused.
+  let checkAt = 0
+  function checkDensity(now) {
+    if (now < checkAt) return
+    checkAt = now + 500
+    if (density() !== renderer.getPixelRatio()) repaint()
+  }
+  resize()
+  new ResizeObserver(repaint).observe(canvas)
 
   const spin=moves.findIndex(m=>m.id==='Spin')
   function draw(state, clock, dt, point, applyRotor, mouth, gesture) {
@@ -400,5 +413,5 @@ export async function stage(canvas) {
     return ''
   }
   function pocketOrigin(){return {...project('Spine',0,-45,160),h}}
-  return { draw, hit, zone, handSide, handArea, pocketOrigin, resize }
+  return { draw, hit, zone, handSide, handArea, pocketOrigin, checkDensity }
 }

@@ -615,6 +615,7 @@ function action(msg) {
 
 function frame(now) {
   if(!visible || failed) return
+  view.checkDensity(now)
   const oldMood=state.affect, oldPraise=state.praise, oldBeside=state.beside
   const elapsed=lastTick?Math.max(0,(now-lastTick)/1000):0
   const dt=Math.min(.15,elapsed)
