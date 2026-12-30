@@ -1,30 +1,19 @@
 // Run built WebGL in a real browser. Only the Tauri boundary and display clock
 // are synthetic, so IPC and GL submission counts don't depend on host load.
 import assert from 'node:assert/strict'
+import {displayClock} from './frame-clock.mjs'
 import {browser,page,errors,open} from '../test/view.mjs'
 
 try {
   await page.setViewportSize({width:256,height:288})
+  await page.addInitScript(displayClock)
   await page.addInitScript(()=>{
     window.isTauri=true
     try {
       localStorage.setItem('dora-settings-v1',JSON.stringify({sensing:false,autonomous:false,sound:false}))
       localStorage.setItem('dora-welcome','1')
     } catch {}
-    const callbacks=new Map(),events={}
-    let stamp=1000,id=0
-    window.requestAnimationFrame=fn=>{callbacks.set(++id,fn);return id}
-    window.cancelAnimationFrame=key=>callbacks.delete(key)
-    performance.now=()=>stamp
-    window.runFrames=async (n,hz=60)=>{
-      for(let i=0;i<n;i++){
-        stamp+=1000/hz
-        const pending=[...callbacks.values()]
-        callbacks.clear()
-        for(const cb of pending)cb(stamp)
-        for(let j=0;j<10;j++)await Promise.resolve()
-      }
-    }
+    const events={}
     window.send=(name,payload)=>{for(const fn of events[name]??[])fn({payload})}
     window.point={x:-1000,y:-900,buttons:0}
     window.counts={}
@@ -34,6 +23,12 @@ try {
       invoke:async (name,args)=>{
         counts[name]=(counts[name]||0)+1
         if(name==='plugin:event|listen'){(events[args.event]??=[]).push(args.handler);return 1}
+        if(name==='hand_status'){
+          if(location.pathname==='/panel.html')return true
+          // A toggle can race a snapshot during WebView startup.
+          if(window.restoreHand)send('hand-state',1)
+          return false
+        }
         if(name==='resize_pet')return {limit:960,width:args.display,offset:{x:0,y:0}}
         if(name==='pointer')return {...point}
         if(name==='hit_test')window.ignored=args.ignore
@@ -109,15 +104,21 @@ try {
   assert.equal(errors.length,1)
   assert.match(errors.pop(),/WebGL context lost/)
   await page.addInitScript(()=>{
+    window.restoreHand=true
     for(const area of ['localStorage','sessionStorage'])
       Object.defineProperty(window,area,{get(){throw new DOMException('blocked','SecurityError')}})
   })
   await page.reload()
   await page.waitForSelector('[data-ready=true]')
   assert.ok(await page.locator('#error').isHidden())
+  assert.ok(await page.locator('#pet.native-hand').count())
+  await page.evaluate(()=>send('hand-state',0))
+  assert.equal(await page.locator('#pet.native-hand').count(),0)
   await page.goto('http://pet.test/panel.html')
-  await page.waitForSelector('#mouse-play')
+  await page.waitForSelector('#mouse-play[aria-pressed=true]')
+  await page.evaluate(()=>send('hand-state',0))
+  assert.equal(await page.locator('#mouse-play').getAttribute('aria-pressed'),'false')
   assert.equal(await page.evaluate(()=>document.querySelector('#auto-check').getAttribute('aria-checked')),'false')
   assert.deepEqual(errors,[])
-  console.log('PASS frame budgets, context loss and unavailable WebView storage')
+  console.log('PASS frame budgets, context loss, unavailable storage and cursor state after reload or sleep')
 } finally {await browser.close()}
