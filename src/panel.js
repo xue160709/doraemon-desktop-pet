@@ -291,6 +291,13 @@ function paint() {
   }
 }
 function sync() { dispatch('sync',screen==='library' && !controls.hidden) }
+// The pet can reload independently while this WebView keeps its current
+// screen. Reconnect only the subscriptions that the user has expanded.
+on('pocket-visible',open=>{
+  if(!open)return
+  if(screen==='story-page')dispatch('watchGrowth',true)
+  if(screen==='library' && !controls.hidden)sync()
+})
 function navigate(next) {
   if(next==='story-page' || screen==='story-page') dispatch('watchGrowth',next==='story-page')
   screen=next

@@ -169,7 +169,15 @@ pub fn ready(app: AppHandle, animated: Option<bool>) -> Result<()> {
         gate.pending = true;
         gate.generation
     };
-    commit_now(&app, generation)
+    commit_now(&app, generation)?;
+    // A context recovery reloads the pet without recreating the panel.
+    // Restore the open panel's subscriptions after the pet starts listening.
+    if animated == Some(true)
+        && window(&app, "panel").is_ok_and(|panel| panel.is_visible().unwrap_or(false))
+    {
+        let _ = app.emit("pocket-visible", true);
+    }
+    Ok(())
 }
 
 #[tauri::command]

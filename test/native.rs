@@ -5,6 +5,7 @@ use std::{thread, time::Duration};
 use tauri::Listener;
 include!("flight.rs");
 include!("../tests/chase-native.rs");
+include!("../tests/reload-native.rs");
 
 // Replay a fixed sweep across the face and transparent edges. Never move the
 // user's cursor or bypass the native read, IPC, hit test or rendering cost.
@@ -52,7 +53,14 @@ pub fn install(app: &tauri::App) {
     }
     let mouse = std::env::var_os("DORA_TEST_MOUSE").is_some();
     let chase = std::env::var_os("DORA_TEST_CHASE").is_some();
-    let expected = if chase { 7 } else if mouse && cfg!(target_os="macos") { 7 } else if mouse { 3 } else if affect {
+    let reload = std::env::var_os("DORA_TEST_RELOAD").is_some();
+    let expected = if reload {
+        3
+    } else if chase || (mouse && cfg!(target_os = "macos")) {
+        7
+    } else if mouse {
+        3
+    } else if affect {
         17
     } else if measure {
         0
@@ -94,7 +102,7 @@ pub fn install(app: &tauri::App) {
           window.addEventListener('error',e=>report('FAIL '+e.message))
           window.addEventListener('unhandledrejection',e=>report('FAIL '+e.reason))
         "#;
-        for attempt in 0..(if mouse || chase { 900 } else { 300 }) {
+        for attempt in 0..(if mouse || chase || reload { 900 } else { 300 }) {
             if attempt == 60 || attempt == 200 || (chase && attempt == 500) {
                 for (w, file) in [(&pet, "main.js"), (&panel, "panel.js")] {
                     w.eval(format!(r#"
@@ -125,6 +133,10 @@ pub fn install(app: &tauri::App) {
         for w in [&pet, &panel] {
             w.eval(setup).unwrap();
         }
+        if reload {
+            check_reload(&handle, &pet, &panel);
+            return;
+        }
         if chase {
             check_chase(&pet);
             return;
@@ -142,11 +154,16 @@ pub fn install(app: &tauri::App) {
                 for _ in 0..40 {
                     let (tx, rx) = std::sync::mpsc::channel();
                     pet.run_on_main_thread(move || {
-                        extern "C" { fn pet_hand_check() -> i32; }
+                        extern "C" {
+                            fn pet_hand_check() -> i32;
+                        }
                         tx.send(unsafe { pet_hand_check() }).unwrap();
-                    }).unwrap();
+                    })
+                    .unwrap();
                     actual = rx.recv_timeout(Duration::from_secs(5)).unwrap();
-                    if actual == expected { break; }
+                    if actual == expected {
+                        break;
+                    }
                     thread::sleep(Duration::from_millis(100));
                 }
                 eprintln!("Native system hand cursor {actual}, expected {expected}");
@@ -154,12 +171,13 @@ pub fn install(app: &tauri::App) {
                 assert!(pet.is_visible().unwrap());
                 assert_eq!(size(&pet).unwrap(), normal);
                 let after = position(&pet).unwrap();
-                assert_eq!((before.x,before.y), (after.x,after.y));
+                assert_eq!((before.x, before.y), (after.x, after.y));
             };
             pocket(handle.clone(), true).unwrap();
             wait();
             panel.eval("requireCheck(!$('#mouse-play').hidden,'mouse button');$('#mouse-play').click()").unwrap();
-            wait(); wait();
+            wait();
+            wait();
             check(1);
             assert!(panel.is_visible().unwrap());
             panel.eval(r#"$('#mouse-play').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))
@@ -177,7 +195,9 @@ pub fn install(app: &tauri::App) {
                 window.dispatchEvent(new PointerEvent('pointermove',{clientX:++turns%2?20:220,clientY:24}))
                 if(turns===12)clearInterval(shake)
               },80)"#).unwrap();
-            for _ in 0..5 {wait();}
+            for _ in 0..5 {
+                wait();
+            }
             pet.eval("requireCheck($('#pet').classList.contains('hand-dizzy'),'pet dizzy after shaking')").unwrap();
             wait();
             panel.eval("$('#random').click()").unwrap();
@@ -187,7 +207,7 @@ pub fn install(app: &tauri::App) {
               requireCheck(!$('#pet').dataset.mouse && pixel[3]>0 && $('#pet').dataset.ready,'full pet visible alongside hand')"#).unwrap();
             wait();
             check(1);
-            tray_action(&handle,"mouse").unwrap();
+            tray_action(&handle, "mouse").unwrap();
             wait();
             check(0);
             panel.eval("requireCheck($('#mouse-play').getAttribute('aria-pressed')==='false','tray exit restores arrow')").unwrap();
@@ -198,37 +218,45 @@ pub fn install(app: &tauri::App) {
         }
         #[cfg(not(target_os = "macos"))]
         if mouse {
-            thread::spawn(|| {thread::sleep(Duration::from_secs(16));std::process::exit(1);});
+            thread::spawn(|| {
+                thread::sleep(Duration::from_secs(16));
+                std::process::exit(1);
+            });
             let before = position(&pet).unwrap();
             let normal = size(&pet).unwrap();
             pocket(handle.clone(), true).unwrap();
             wait();
             panel.eval("requireCheck(!$('#mouse-play').hidden,'mouse button');$('#mouse-play').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))").unwrap();
-            wait(); wait();
+            wait();
+            wait();
             assert!(!panel.is_visible().unwrap());
-            assert_eq!(size(&pet).unwrap(),(96.,108.));
+            assert_eq!(size(&pet).unwrap(), (96., 108.));
             let at = position(&pet).unwrap();
             let point = cursor(&pet).unwrap();
             eprintln!("Mouse frame {at:?}, cursor {point:?}, original {before:?}");
-            assert!((at.x-point.x).abs()<125. && (at.y-point.y).abs()<125.);
-            #[cfg(target_os="macos")]
+            assert!((at.x - point.x).abs() < 125. && (at.y - point.y).abs() < 125.);
+            #[cfg(target_os = "macos")]
             {
-                let win=pet.clone();
+                let win = pet.clone();
                 pet.run_on_main_thread(move || {
-                    extern "C" { fn pet_mouse_ignored(window:*mut std::ffi::c_void)->i32; }
-                    assert_eq!(unsafe { pet_mouse_ignored(win.ns_window().unwrap()) },1);
-                }).unwrap();
+                    extern "C" {
+                        fn pet_mouse_ignored(window: *mut std::ffi::c_void) -> i32;
+                    }
+                    assert_eq!(unsafe { pet_mouse_ignored(win.ns_window().unwrap()) }, 1);
+                })
+                .unwrap();
             }
             pet.eval(r#"const gl=$('canvas').getContext('webgl2'), pixel=new Uint8Array(4)
               gl.readPixels(gl.drawingBufferWidth/2,gl.drawingBufferHeight/2,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
               requireCheck($('#pet').dataset.mouse && pixel[3]>0,'visible mini model')"#).unwrap();
             wait();
-            tray_action(&handle,"follow").unwrap();
+            tray_action(&handle, "follow").unwrap();
             wait();
-            assert_eq!(size(&pet).unwrap(),normal);
-            let after=position(&pet).unwrap();
-            assert_eq!((before.x,before.y),(after.x,after.y));
-            pet.eval("requireCheck(!$('#pet').dataset.mouse,'tray exit')").unwrap();
+            assert_eq!(size(&pet).unwrap(), normal);
+            let after = position(&pet).unwrap();
+            assert_eq!((before.x, before.y), (after.x, after.y));
+            pet.eval("requireCheck(!$('#pet').dataset.mouse,'tray exit')")
+                .unwrap();
             wait();
             pet.eval("report('PASS mouse mode')").unwrap();
             thread::sleep(Duration::from_secs(3));

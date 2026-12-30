@@ -56,6 +56,7 @@ try {
       invoke:async (name,args)=>{
         counts[name]=(counts[name]||0)+1
         if(name==='plugin:event|listen'){(events[args.event]??=[]).push(args.handler);return 1}
+        if(name==='plugin:event|emit_to' && args.event==='pet-command')window.requests?.push(args.payload)
         if(name==='hand_status'){
           if(location.pathname==='/panel.html')return true
           // A toggle can race a snapshot during WebView startup.
@@ -153,6 +154,20 @@ try {
   await page.evaluate(()=>send('hand-state',0))
   assert.equal(await page.locator('#mouse-play').getAttribute('aria-pressed'),'false')
   assert.equal(await page.evaluate(()=>document.querySelector('#auto-check').getAttribute('aria-checked')),'false')
+  const subscriptions=await page.evaluate(()=>{
+    const reconnect=()=>{
+      window.requests=[]
+      send('pocket-visible',true)
+      return requests.slice()
+    }
+    const closed=reconnect()
+    document.querySelector('#playback').click()
+    const progress=reconnect()
+    document.querySelector('#options').click()
+    document.querySelector('#story-link').click()
+    return {closed,progress,story:reconnect()}
+  })
+  assert.deepEqual(subscriptions,{closed:[],progress:[{type:'sync',value:true}],story:[{type:'watchGrowth',value:true}]})
   assert.deepEqual(errors,[])
   console.log('PASS frame budgets, density and size changes, context loss, unavailable storage and cursor state after reload or sleep')
 } finally {await browser.close()}
