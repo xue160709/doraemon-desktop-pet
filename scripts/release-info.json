@@ -1,9 +1,9 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "notes": {
-    "zh": "小剧场新增八种心情和成长记录。哆啦 A 梦会记得和好时你接住的手、一起找过的红叉、演出和回礼。你安慰他、陪他玩的方式，也会影响他下次的眼神和日常动作。想让他下次打开还记得，可以在小剧场开启「情绪记忆」，在本机保留 3～14 天。",
-    "en": "Explore eight moods and see how your friendship grows. Doraemon remembers which hand you held, how you found the red X, a performance and a snack you shared. The way you comfort him and play together shapes his expressions and idle activities. Turn on Shared moments in the theater to keep these memories on this device for 3–14 days.",
-    "ja": "8つの気持ちと成長の記録が加わりました。仲直りで握った手、一緒に探した赤いバツ印、発表会やおやつのお返しをドラえもんが覚えています。慰め方や遊び方によって、次の表情やしぐさも変わります。「思い出を保存」をオンにすると、この端末に3〜14日間残せます。",
-    "ko": "여덟 가지 감정과 성장 기록이 추가됐어요. 도라에몽은 화해할 때 잡아 준 손, 함께 찾은 빨간 X 표시, 공연과 간식을 나눈 일을 기억해요. 어떻게 달래 주고 함께 놀았는지에 따라 다음 표정과 평소 행동도 달라져요. ‘함께한 기억’을 켜면 이 기기에 3~14일 동안 저장돼요."
+    "zh": "在动作面板点一下箭头，开启「鼠标玩法」。在 macOS 上，指针会变成哆啦 A 梦的圆手。和他击个掌、戳戳红鼻子，或在口袋上停一停，看看会掏出什么。右键点箭头还能试用道具。在 Windows 上，迷你哆啦 A 梦会跟着指针走、跑，甩得够快就戴上竹蜻蜓飞起来。再点一次箭头即可退出。",
+    "en": "Click the arrow in the actions panel to start Mouse play. On macOS, your pointer becomes Doraemon’s round hand. Give him a high five, tap his red nose or pause over his pocket for a surprise. Right-click the arrow to try the gadgets. On Windows, a tiny Doraemon walks or runs alongside your pointer. Flick it fast and he takes off with his propeller. Click the arrow again to stop.",
+    "ja": "アクションパネルの矢印をクリックすると「マウス遊び」が始まります。macOSではポインタがドラえもんの丸い手に。ハイタッチしたり、赤い鼻をつついたり、ポケットの上で少し待ってみてね。矢印を右クリックすると道具も試せます。Windowsでは小さなドラえもんがポインタを追って歩いたり走ったり。素早く動かすとタケコプターで飛んでいきます。もう一度矢印をクリックすると終了します。",
+    "ko": "동작 패널의 화살표를 클릭해 ‘마우스 놀이’를 시작하세요. macOS에서는 포인터가 도라에몽의 동그란 손으로 변해요. 하이파이브를 하거나 빨간 코를 톡 건드려 보세요. 주머니 위에 잠시 멈추면 뭐가 나올까요? 화살표를 우클릭하면 도구도 써 볼 수 있어요. Windows에서는 꼬마 도라에몽이 포인터를 따라 걷고 뛰어요. 마우스를 휙 움직이면 대나무 헬리콥터로 날아올라요. 화살표를 다시 클릭하면 놀이가 끝나요."
   }
 }

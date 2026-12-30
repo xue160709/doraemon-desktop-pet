@@ -4,10 +4,14 @@ use super::*;
 use std::{thread, time::Duration};
 use tauri::Listener;
 include!("flight.rs");
+include!("../tests/chase-native.rs");
 
 // Replay a fixed sweep across the face and transparent edges. Never move the
 // user's cursor or bypass the native read, IPC, hit test or rendering cost.
 pub fn pointer_path() -> Option<Point> {
+    if let Some(p) = *CHASE_LOCAL.lock().unwrap() {
+        return Some(p);
+    }
     static START: std::sync::OnceLock<Option<std::time::Instant>> = std::sync::OnceLock::new();
     let start = START
         .get_or_init(|| std::env::var_os("DORA_TEST_FRAMES").map(|_| std::time::Instant::now()));
@@ -46,7 +50,9 @@ pub fn install(app: &tauri::App) {
     if affect {
         assert!(app.config().identifier.ends_with(".affect.check"));
     }
-    let expected = if affect {
+    let mouse = std::env::var_os("DORA_TEST_MOUSE").is_some();
+    let chase = std::env::var_os("DORA_TEST_CHASE").is_some();
+    let expected = if chase { 7 } else if mouse && cfg!(target_os="macos") { 7 } else if mouse { 3 } else if affect {
         17
     } else if measure {
         0
@@ -88,15 +94,18 @@ pub fn install(app: &tauri::App) {
           window.addEventListener('error',e=>report('FAIL '+e.message))
           window.addEventListener('unhandledrejection',e=>report('FAIL '+e.reason))
         "#;
-        for attempt in 0..300 {
-            if attempt == 60 || attempt == 200 {
+        for attempt in 0..(if mouse || chase { 900 } else { 300 }) {
+            if attempt == 60 || attempt == 200 || (chase && attempt == 500) {
                 for (w, file) in [(&pet, "main.js"), (&panel, "panel.js")] {
                     w.eval(format!(r#"
                       (()=>{{
                         const log=payload=>window.__TAURI_INTERNALS__.invoke('plugin:event|emit_to',{{
                           target:{{kind:'AnyLabel',label:'pet'}},event:'check-outcome',payload
                         }})
-                        log('{file} '+document.readyState+' '+document.title+' '+(document.querySelector('canvas')?.clientWidth??'-'))
+                        const models=performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.glb'))
+                        log('{file} '+document.readyState+' '+document.title+' '+(document.querySelector('canvas')?.clientWidth??'-')
+                          +' glb='+models.length+' ready='+(document.querySelector('#pet')?.dataset.ready??'-'))
+                        if(document.querySelector('#error')?.hidden===false)log('FAIL model loading screen')
                         import('./{file}').catch(e=>log('FAIL '+e.message+' '+e.stack))
                       }})()
                     "#)).unwrap();
@@ -115,6 +124,115 @@ pub fn install(app: &tauri::App) {
         wait();
         for w in [&pet, &panel] {
             w.eval(setup).unwrap();
+        }
+        if chase {
+            check_chase(&pet);
+            return;
+        }
+        #[cfg(target_os = "macos")]
+        if mouse {
+            thread::spawn(|| {
+                thread::sleep(Duration::from_secs(30));
+                std::process::exit(1);
+            });
+            let before = position(&pet).unwrap();
+            let normal = size(&pet).unwrap();
+            let check = |expected: i32| {
+                let mut actual = -1;
+                for _ in 0..40 {
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    pet.run_on_main_thread(move || {
+                        extern "C" { fn pet_hand_check() -> i32; }
+                        tx.send(unsafe { pet_hand_check() }).unwrap();
+                    }).unwrap();
+                    actual = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+                    if actual == expected { break; }
+                    thread::sleep(Duration::from_millis(100));
+                }
+                eprintln!("Native system hand cursor {actual}, expected {expected}");
+                assert_eq!(actual, expected);
+                assert!(pet.is_visible().unwrap());
+                assert_eq!(size(&pet).unwrap(), normal);
+                let after = position(&pet).unwrap();
+                assert_eq!((before.x,before.y), (after.x,after.y));
+            };
+            pocket(handle.clone(), true).unwrap();
+            wait();
+            panel.eval("requireCheck(!$('#mouse-play').hidden,'mouse button');$('#mouse-play').click()").unwrap();
+            wait(); wait();
+            check(1);
+            assert!(panel.is_visible().unwrap());
+            panel.eval(r#"$('#mouse-play').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))
+              requireCheck($('#hand-tools').open && document.querySelectorAll('[data-hand]').length===9,'tool palette')
+              $('[data-hand="7"]').click()
+              requireCheck($('[data-hand="7"]').classList.contains('chosen'),'prop selected')
+              $('#hand-close').click()"#).unwrap();
+            wait();
+            check(1);
+            panel.eval("$('#stop').click()").unwrap();
+            wait();
+            pet.eval(r#"requireCheck($('#pet').classList.contains('native-hand'),'pet received activation')
+              let turns=0
+              const shake=setInterval(()=>{
+                window.dispatchEvent(new PointerEvent('pointermove',{clientX:++turns%2?20:220,clientY:24}))
+                if(turns===12)clearInterval(shake)
+              },80)"#).unwrap();
+            for _ in 0..5 {wait();}
+            pet.eval("requireCheck($('#pet').classList.contains('hand-dizzy'),'pet dizzy after shaking')").unwrap();
+            wait();
+            panel.eval("$('#random').click()").unwrap();
+            wait();
+            pet.eval(r#"const gl=$('canvas').getContext('webgl2'), pixel=new Uint8Array(4)
+              gl.readPixels(gl.drawingBufferWidth/2,gl.drawingBufferHeight/2,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+              requireCheck(!$('#pet').dataset.mouse && pixel[3]>0 && $('#pet').dataset.ready,'full pet visible alongside hand')"#).unwrap();
+            wait();
+            check(1);
+            tray_action(&handle,"mouse").unwrap();
+            wait();
+            check(0);
+            panel.eval("requireCheck($('#mouse-play').getAttribute('aria-pressed')==='false','tray exit restores arrow')").unwrap();
+            wait();
+            pet.eval("report('PASS independent hand and pet')").unwrap();
+            thread::sleep(Duration::from_secs(3));
+            std::process::exit(1);
+        }
+        #[cfg(not(target_os = "macos"))]
+        if mouse {
+            thread::spawn(|| {thread::sleep(Duration::from_secs(16));std::process::exit(1);});
+            let before = position(&pet).unwrap();
+            let normal = size(&pet).unwrap();
+            pocket(handle.clone(), true).unwrap();
+            wait();
+            panel.eval("requireCheck(!$('#mouse-play').hidden,'mouse button');$('#mouse-play').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))").unwrap();
+            wait(); wait();
+            assert!(!panel.is_visible().unwrap());
+            assert_eq!(size(&pet).unwrap(),(96.,108.));
+            let at = position(&pet).unwrap();
+            let point = cursor(&pet).unwrap();
+            eprintln!("Mouse frame {at:?}, cursor {point:?}, original {before:?}");
+            assert!((at.x-point.x).abs()<125. && (at.y-point.y).abs()<125.);
+            #[cfg(target_os="macos")]
+            {
+                let win=pet.clone();
+                pet.run_on_main_thread(move || {
+                    extern "C" { fn pet_mouse_ignored(window:*mut std::ffi::c_void)->i32; }
+                    assert_eq!(unsafe { pet_mouse_ignored(win.ns_window().unwrap()) },1);
+                }).unwrap();
+            }
+            pet.eval(r#"const gl=$('canvas').getContext('webgl2'), pixel=new Uint8Array(4)
+              gl.readPixels(gl.drawingBufferWidth/2,gl.drawingBufferHeight/2,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+              requireCheck($('#pet').dataset.mouse && pixel[3]>0,'visible mini model')"#).unwrap();
+            wait();
+            tray_action(&handle,"follow").unwrap();
+            wait();
+            assert_eq!(size(&pet).unwrap(),normal);
+            let after=position(&pet).unwrap();
+            assert_eq!((before.x,before.y),(after.x,after.y));
+            pet.eval("requireCheck(!$('#pet').dataset.mouse,'tray exit')").unwrap();
+            wait();
+            pet.eval("report('PASS mouse mode')").unwrap();
+            thread::sleep(Duration::from_secs(3));
+            std::process::exit(1);
         }
         if affect {
             include!("../tests/affect-native.rs");

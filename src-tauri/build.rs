@@ -4,6 +4,11 @@ fn main() {
     match std::env::var("CARGO_CFG_TARGET_OS").unwrap().as_str() {
         "macos" => {
             println!("cargo:rerun-if-changed=macos.m");
+            println!("cargo:rerun-if-changed=hand.m");
+            println!("cargo:rerun-if-changed=arrow_registry.h");
+            println!("cargo:rerun-if-changed=hand_state.h");
+            println!("cargo:rerun-if-changed=hand_tools.h");
+            println!("cargo:rerun-if-changed=hand_context.h");
             println!("cargo:rerun-if-changed=activity.m");
             println!("cargo:rerun-if-changed=music.m");
             let mut build = cc::Build::new();
@@ -12,6 +17,7 @@ fn main() {
             }
             build
                 .file("macos.m")
+                .file("hand.m")
                 .file("activity.m")
                 .file("music.m")
                 .flag("-fobjc-arc")
@@ -30,13 +36,15 @@ fn main() {
         }
         "windows" => {
             println!("cargo:rerun-if-changed=windows.c");
+            println!("cargo:rerun-if-changed=windows_hand.c");
             println!("cargo:rerun-if-changed=music_windows.c");
             cc::Build::new()
                 .file("windows.c")
+                .file("windows_hand.c")
                 .file("music_windows.c")
                 .compile("pet_native");
             for lib in [
-                "advapi32", "shell32", "user32", "winmm", "comctl32", "mmdevapi", "ole32", "uuid",
+                "advapi32", "shell32", "user32", "gdi32", "winmm", "comctl32", "mmdevapi", "ole32", "uuid",
             ] {
                 println!("cargo:rustc-link-lib={lib}");
             }

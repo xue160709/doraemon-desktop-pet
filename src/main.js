@@ -1,3 +1,6 @@
+import {pocketPrize} from './pocket-prize.js'
+import {handPlay} from './hand-play.js'
+import {mousePlayer} from './mouse.js'
 import {alarmZoom,previewLayout} from './alarm-zoom.js'
 import {motionClock} from './cadence.js'
 import {flightDirector} from './flight.js'
@@ -36,7 +39,7 @@ const EFFECT_ART={
   note:'<svg viewBox="0 0 24 24"><path fill="#149fef" d="M9 4 21 1v14a4 3.5 0 1 1-3-3V6l-6 1.5V17a4 3.5 0 1 1-3-3Z"/></svg>',
   sleep:'<svg viewBox="0 0 24 24"><path d="M5 5h14L5 19h14" stroke="#3299ea" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 }
-const MENU_LABELS=['打开动作面板','随机做个动作','睡觉 / 叫醒','隐藏 / 显示桌宠','回到右下角','退出哆啦 A 梦','结束计时']
+const MENU_LABELS=['打开动作面板','随机做个动作','睡觉 / 叫醒','隐藏 / 显示桌宠','回到右下角','退出哆啦 A 梦','结束计时','圆手指针 · 开启 / 退出','跟随伙伴 · 开启 / 退出']
 const SETTINGS_KEY='dora-settings-v1', STORY_KEY='dora-stories-v1', TIMER_KEY='dora-timer-v1'
 const canvasLabel=canvas.getAttribute('aria-label')
 
@@ -112,6 +115,8 @@ function finishFlight() {
   update()
 }
 function requestFlight(message) {
+  if(mouse) stopMouse()
+  clearGesture()
   if(message.generation<=flight.ticket()) return
   clearTimeout(press?.hold)
   if(press?.stroking) petLife.endStroke(false)
@@ -284,6 +289,7 @@ function renderUpdateNotice() {
   }
 }
 function renderAlarm() {
+  if(state.timer?.status==='due' && mouse)stopMouse()
   renderUpdateNotice()
   alarm.hidden=!visible || waitingForSample || !!state.world?.quiet || state.timer?.status!=='due'
   zoom.show(alarm.hidden || flight.active()?null:state.timer)
@@ -459,7 +465,100 @@ function nearTap(e,now) {
   return previousTap && now-previousTap.time<280 && Math.hypot(e.screenX-previousTap.x,e.screenY-previousTap.y)<13
 }
 
+const macHand=navigator.platform.includes('Mac')
+const handCue=(kind,prize)=>{if(macHand)native('hand_cue',{kind,prize}).catch(console.warn)}
+const hands=handPlay(handCue,{automatic:desktop})
+const drawPrize=pocketPrize($('#actor'))
+function clearGesture(){
+  if(pet.dataset.gesture==='hold')showHint('')
+  delete pet.dataset.gesture
+  pet.classList.remove('hand-dizzy')
+  drawPrize(null)
+  hands.cancel()
+}
+const handFree=()=>visible && !flight.active() && !state.paused && !state.sequence &&
+  !state.chapter && !state.scene && !state.manual && !state.world?.quiet &&
+  state.mode!=='sleep' && state.mode!=='drag' && state.timer?.status!=='due' && !press &&
+  !mouse && !zoom.moving() && !pendingTap && !pendingReply && !state.affect.conflict
+let mouse=null
+function miniTransition(scale,leaving){
+  const small={transform:'scale('+scale+')',transformOrigin:'50% 95%'}
+  const full={transform:'scale(1)',transformOrigin:'50% 95%'}
+  return canvas.animate(leaving?[full,small]:[small,full],{
+    duration:leaving?165:230,easing:'cubic-bezier(.22,.72,.25,1)',fill:leaving?'forwards':'none'
+  })
+}
+function stopMouse(returned=false) {
+  if(!mouse)return
+  stopSound('action')
+  const run=mouse
+  run.shrink?.cancel()
+  mouse=null
+  delete pet.dataset.mouse
+  delete pet.dataset.chase
+  lastPointer=null
+  lastHit=false; nextRead=0; lastDraw=-1; stillFrames=0
+  native('mouse_mode',{enabled:false}).then(()=>{
+    if(returned && run.scale<1 && !mouse && visible && !flight.active())miniTransition(run.scale,false)
+  }).catch(console.warn)
+  petLife.rest()
+}
+async function startMouse(source="manual"){
+  if(mouse || !desktop || !ready || !visible || press || flight.active() || zoom.moving() || state.timer?.status==='due')return
+  clearGesture()
+  hands.depart()
+  cancelTap(); showHint(''); dismissAck(); stopSound('action'); lips.stop()
+  pet.classList.remove('hover')
+  lastPointer=null; lastHit=false
+  const animate=source!=='manual' && state.effects && !matchMedia('(prefers-reduced-motion: reduce)').matches
+  const run=mouse={player:mousePlayer(__CATALOG__.moves),busy:true,next:0,angle:0,source,scale:animate?96/pet.clientWidth:1}
+  pet.dataset.mouse='true'
+  try {
+    if(panelOpen)await pocket(false)
+    if(mouse!==run)return
+    if(run.scale<1){
+      await native('hit_test',{ignore:true})
+      if(mouse!==run)return
+      run.shrink=miniTransition(run.scale,true)
+      await run.shrink.finished
+      if(mouse!==run)return
+    }
+    await native('mouse_mode',{enabled:true,source})
+    run.shrink?.cancel()
+    run.busy=false
+  }catch(e){if(mouse===run){console.warn(e);stopMouse()}}
+}
+function mouseFrame(now,dt){
+  const run=mouse
+  if(!run.busy && now>=run.next){
+    run.busy=true
+    run.next=now+16
+    native('mouse_step').then(data=>{
+      if(mouse!==run)return
+      if(data.motion?.done){stopMouse(true);return}
+      run.player.sample(data,performance.now())
+    }).catch(e=>{if(mouse===run){console.warn(e);stopMouse()}})
+      .finally(()=>{run.busy=false})
+  }
+  petLife.elapse(dt)
+  seconds+=dt
+  if(now-lastPaint>=16 && run.shrink?.playState!=='running'){
+    const pose=run.player.pose(now)
+    const paintDt=Math.min(.12,(now-lastPaint)/1000)
+    const chase=pose.returning?'return':pose.serial.slice(6)
+    if(pet.dataset.chase!==chase){
+      if(chase==='FlyOut' && canPlayAction())playSound('takeoff','action')
+      if(chase==='FlyIn' && canPlayAction())playSound('land','action')
+      pet.dataset.chase=chase
+    }
+    run.angle+=29.85*paintDt*Math.min(1,(pose.mouseFlight?.flight??1)*1.8)
+    view.draw(pose,seconds,paintDt,null,pose.scene?rotor=>{rotor.rotation.y=run.angle}:null)
+    lastPaint=now
+  }
+}
 function action(msg) {
+  if(msg.type==='mouse'){if(mouse)stopMouse();else startMouse();return}
+  if(mouse && !['timer','sync'].includes(msg.type))stopMouse()
   if(msg.type==='source' && desktop && sources.includes(msg.value)) {
     const list=enabledApps(),next=list.includes(msg.value)?list.filter(s=>s!==msg.value):[...list,msg.value]
     writeJSON(ACTIVITY_KEY,next)
@@ -553,15 +652,27 @@ function frame(now) {
     if(!flight.current().hidden) frameToken=requestAnimationFrame(frame)
     return
   }
+  if(mouse && mouse.source!=='manual' && (state.world?.quiet || state.paused))stopMouse()
+  if(mouse){
+    mouseFrame(now,dt)
+    frameToken=requestAnimationFrame(frame)
+    return
+  }
   if(desktop) {
     if(lastPointer) {
-      if(!press) track(lastPointer.x,lastPointer.y)
+      if(!press) track(lastPointer.x,lastPointer.y,lastPointer.buttons)
       lastPointer=null
     }
     if(press?.dragging && press.moved && !press.sending) moveWindow(press)
     else if(!press && !reading && now>=nextRead) poll(now)
   }
-  if(state.paused) petLife.elapse(dt)
+  if(mouse){frameToken=requestAnimationFrame(frame);return}
+  if(desktop && state.autonomous && state.mode==='idle' && handFree() && !state.world?.conserve &&
+      !panelOpen && !state.beside && !state.activity?.notice && !state.timer && !pet.classList.contains('hover')){
+    hands.invite(now)
+  }
+  const gesture=hands.frame(now,handFree())
+  if(state.paused || gesture) petLife.elapse(dt)
   else {
     seconds+=dt
     const {serial,snackReady,ending,snack,canWatch,canGive,note,hasMoments}=state
@@ -582,12 +693,28 @@ function frame(now) {
      oldMood.bond.some((v,i)=>v!==state.affect.bond[i]))) publish(state)
   const singing=desktop && state.musicMouth && activeSong && state.scene==='Sing' && !state.paused && !musicMark.hidden
   const mouth=lips.sample(singing?activeSong:'',now)
-  const dirty=lastDraw!==state.serial
+  if(gesture?.launch){
+    startMouse('copter')
+    frameToken=requestAnimationFrame(frame)
+    return
+  }
+  if(pet.dataset.gesture!==gesture?.type){
+    if(pet.dataset.gesture==='hold')showHint('')
+    if(gesture)pet.dataset.gesture=gesture.type
+    else delete pet.dataset.gesture
+    if(canPlayAction() && gesture?.type==='slap')playSound('hand','action')
+    if(canPlayAction() && gesture?.type==='pocket')playSound('rustle','action')
+    if(gesture?.type==='hold')showHint(translate(language,'移开鼠标，带我走！'),2200)
+  }
+  drawPrize(gesture,gesture?.type==='pocket'?view.pocketOrigin():null,macHand && hands.active())
+  const dirty=lastDraw!==state.serial || !!gesture
+  const dizzy=gesture?.type==='dizzy' && gesture.t>1.12
+  if(pet.classList.contains('hand-dizzy')!==dizzy)pet.classList.toggle('hand-dizzy',dizzy)
   if(!state.paused || dirty) stillFrames=0
   if(stillFrames<10 && cadence.paint(state,now,dirty)) {
     lastDraw=state.serial
     if(state.paused) stillFrames++
-    view.draw(state,seconds,Math.min(.12,(now-lastPaint)/1000),cadence.aim,null,mouth)
+    view.draw(state,seconds,Math.min(.12,(now-lastPaint)/1000),cadence.aim,null,mouth,gesture)
     if(state.scene) drawRhythm()
     lastPaint=now
     if(lastSerial!==state.serial) {
@@ -601,7 +728,7 @@ function frame(now) {
   frameToken=requestAnimationFrame(frame)
 }
 
-function track(x,y) {
+function track(x,y,buttons=0) {
   const w=petW||pet.clientWidth, h=petH||pet.clientHeight
   cadence.move(x,y,w,h,performance.now())
   const hover=x>0 && x<w && y>h*.1 && y<h
@@ -620,6 +747,10 @@ function track(x,y) {
   }
   const overLater=!later.hidden && x>=later.offsetLeft && x<=later.offsetLeft+later.offsetWidth &&
     y>=later.offsetTop && y<=later.offsetTop+later.offsetHeight
+  const area=hover && !inQuick && !overNotice && !overWechat && !overLater
+    ?view.handArea(x,y,hands.active()?8:0):''
+  const source=hands.move(x,y,performance.now(),area,handFree() && !buttons,h)
+  if(source){startMouse(source);return}
   const hit=overLater || inQuick || overNotice || overWechat || (hover && view.hit(x,y))
   if(hit!==lastHit) {
     lastHit=hit
@@ -632,8 +763,9 @@ async function poll(now) {
   nextRead=now+cadence.pollDelay(now)
   try {
     const p=await native('pointer')
-    if(visible && !flight.active() && !press && before===localMotion) track(p.x,p.y)
+    if(!mouse && visible && !flight.active() && !press && before===localMotion) track(p.x,p.y,p.buttons)
   } catch {
+    if(mouse)return
     nextRead=now+400
     await native('hit_test',{ignore:false}).catch(()=>{})
     lastHit=true
@@ -704,9 +836,9 @@ function wire() {
     else if(e.key===' ') { e.preventDefault(); action({type:'random'}) }
   })
   window.addEventListener('pointermove',e=>{
-    if(press || !visible || flight.active()) return
+    if(mouse || press || !visible || flight.active()) return
     localMotion++
-    if(desktop) lastPointer={x:e.clientX,y:e.clientY}
+    if(desktop) lastPointer={x:e.clientX,y:e.clientY,buttons:e.buttons}
     else {
       const rect=canvas.getBoundingClientRect()
       track(e.clientX-rect.left,e.clientY-rect.top)
@@ -716,7 +848,7 @@ function wire() {
   // The serial still prevents it from comforting a newer take of the same kind.
   const stillCurrent=p=>p.comfort!=null?p.comfort===petLife.comfortToken():p.take==null || p.take===state.serial
   canvas.onpointerdown=e=>{
-    if(e.button!==0 || e.ctrlKey || press || flight.active() || !view.hit(e.offsetX,e.offsetY)) return
+    if(mouse || e.button!==0 || e.ctrlKey || press || flight.active() || !view.hit(e.offsetX,e.offsetY)) return
     e.preventDefault()
     // A second hit elsewhere cannot be a double click. Complete the first
     // gesture before capturing the next one, including cross-zone bursts.
@@ -724,6 +856,10 @@ function wire() {
     const praised=praise.hidden?null:state.praise
     showHint('')
     const zone=view.zone(e.offsetX,e.offsetY)
+    clearGesture()
+    if(hands.active()){
+      if(zone==='nose')handCue(6)
+    }
     const side=zone==='hand'?view.handSide(e.offsetX,e.offsetY):undefined
     const rect=pet.getBoundingClientRect()
     press={id:e.pointerId,x:e.screenX,y:e.screenY,zone,side,reply:petLife.replyToken(),
@@ -736,11 +872,12 @@ function wire() {
         if(press!==held || held.dragging || (state.serial!==serial && (held.comfort==null || !stillCurrent(held))) || !visible || flight.active()) return
         if(petLife.stroke(held.xSide)) {
           held.stroking=true
+          if(hands.active())handCue(2)
           previousTap=null
           interactionSound('head')
           update()
         }
-      },650)
+      },hands.active()?280:650)
       held.xSide=e.clientX<rect.left+rect.width/2?'L':'R'
     }
     canvas.setPointerCapture(e.pointerId)
@@ -749,6 +886,16 @@ function wire() {
   canvas.onpointermove=e=>{
     if(!press || e.pointerId!==press.id) return
     const dx=e.screenX-press.x, dy=e.screenY-press.y
+    if(hands.active() && press.zone==='head' && !press.dragging && (press.stroking || press.hold) &&
+        Math.abs(dy)<petH*.17 && Math.abs(dx)<petW*.32 && (press.stroking || Math.abs(dx)>5 && Math.abs(dx)>Math.abs(dy)*1.25)){
+      if(!press.stroking && petLife.stroke(press.xSide)){
+        clearTimeout(press.hold);cancelTap();press.stroking=true;interactionSound('head');update()
+      }
+      if(press.stroking){
+        if(!press.lastRub || performance.now()-press.lastRub>420){handCue(2);press.lastRub=performance.now()}
+        return
+      }
+    }
     if(!press.dragging && Math.hypot(dx,dy)>5) {
       clearTimeout(press.hold)
       cancelTap()
@@ -806,7 +953,8 @@ function wire() {
         pendingReply=null
         if(!stillCurrent(current)) return
         const waking=state.mode==='sleep', before=state.serial
-        const commit=petLife.touch(current.zone,now,current.reply,current.side,provisional,current.praised)
+        const sneeze=hands.active() && current.zone==='nose' && handFree() && current.reply==null && !state.affect.conflict
+        const commit=sneeze?petLife.act('Sneeze'):petLife.touch(current.zone,now,current.reply,current.side,provisional,current.praised)
         if(before===state.serial) return
         if(commit) deferTap(()=>{commit();update()})
         const angry=!state.scene && __CATALOG__.moves[state.index].id==='Angry'
@@ -830,6 +978,7 @@ function wire() {
   canvas.addEventListener('webglcontextrestored',()=>location.reload())
 }
 function fail(error) {
+  stopMouse()
   console.error(error)
   $('#error').hidden=false
   $('#error button').onclick=()=>location.reload()
@@ -852,10 +1001,18 @@ async function start() {
   wire()
   await Promise.all([
     on('pet-command',action),
+    on('hand-state',value=>{
+      pet.classList.toggle('native-hand',value===1)
+      hands.enable(value===1,performance.now(),handFree())
+      lastDraw=-1
+    }),
     on('update-ready',version=>{ updateVersion=version; renderUpdateNotice() }),
     on('timer-wake',end=>{ if(state.timer?.status==='running' && state.timer.end===end) changeTimer({op:'tick'}) }),
-    on('monitor-changed',()=>resize()),
-    on('pocket-visible',open=>{ panelOpen=open; petLife.rest(); showHint(''); update() }),
+    on('monitor-changed',()=>{stopMouse();resize()}),
+    on('pocket-visible',open=>{
+      if(open){stopMouse();clearGesture()}
+      panelOpen=open; petLife.rest(); showHint(''); update()
+    }),
     on('pet-visibility',requestFlight),
     on('pet-visible',windowChanged)
   ])

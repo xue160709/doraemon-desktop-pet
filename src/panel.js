@@ -56,11 +56,18 @@ root.innerHTML=`
     <header>
       <img src="portrait.png" alt="">
       <h1>${t('哆啦 A 梦')}</h1>
+      <button id="mouse-play" hidden title="${t('鼠标玩法 · 开启 / 退出')}" aria-label="${t('鼠标玩法')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 3 20 13 13 14 10 21Z"/></svg></button>
       <button id="about" aria-haspopup="dialog" hidden>${t('关于与更新')}</button>
       <button id="clock" title="${t('计时')}" aria-label="${t('计时')}">${icon('clock')}<span></span></button>
       ${button('options',t('桌宠设置'),'settings')}
       ${button('close',t('收起面板'),'close')}
     </header>
+    <dialog id="hand-tools" aria-labelledby="hand-title">
+      <div><h2 id="hand-title">${t('试试圆手道具')}</h2>${button('hand-close',t('收起面板'),'close')}</div>
+      <p>${t('点选道具，鼠标会变身两秒。')}</p>
+      <section>${['竹蜻蜓','放大镜','铅笔','禁止牌','放大灯','缩小灯','吸盘','铜锣烧','悬停'].map((name,i)=>`<button data-hand="${i+7}">${t(name)}</button>`).join('')}</section>
+      <p>${t('回到桌宠身边，试试摸头、戳鼻子、击掌和掏口袋。')}</p>
+    </dialog>
     <div id="library">
       <nav>
         <button id="moves">${t('动作')} <small>${moves.length}</small></button>
@@ -290,6 +297,7 @@ function navigate(next) {
   footerEl.hidden=next!=='library'
   headingEl.textContent=({library:t('哆啦 A 梦'),settings:t('桌宠设置'),'system-page':t('电脑状态'),'activity-page':t('应用提醒'),'story-page':t('小剧场'),'clock-page':t('计时')})[next]
   clockBtn.hidden=next!=='library'
+  $('#mouse-play').hidden=!desktop || next!=='library'
   aboutBtn.hidden=next!=='settings'
   setButton(optionsBtn,next==='library'?t('桌宠设置'):t('返回面板'),next==='library'?'settings':'back')
   if(next==='system-page') system.refresh()
@@ -318,6 +326,37 @@ playback.onclick=()=>{
 }
 for(const name of ['pause','next','stop','random','sequence','sleep','sing']) $('#'+name).onclick=()=>dispatch(name)
 $('#natural').onclick=()=>dispatch('face',-1)
+$('#mouse-play').hidden=!desktop
+$('#mouse-play').onclick=()=>native('toggle_hand')
+const handTools=$('#hand-tools')
+if(desktop && navigator.platform.includes('Win')){
+  $('#mouse-play').title=t('左键开关圆手，右键跟随')
+  $('#mouse-play').setAttribute('aria-label',$('#mouse-play').title)
+  $('#mouse-play').oncontextmenu=e=>{
+    e.preventDefault()
+    dispatch('mouse')
+  }
+}else if(desktop && navigator.platform.includes('Mac')){
+  $('#mouse-play').title=t('左键开关圆手，右键试道具')
+  $('#mouse-play').oncontextmenu=e=>{
+    e.preventDefault()
+    if($('#mouse-play').getAttribute('aria-pressed')!=='true')native('toggle_hand')
+    if(!handTools.open)handTools.showModal()
+  }
+}
+$('#hand-close').onclick=()=>handTools.close()
+handTools.onclick=e=>{
+  const choice=e.target.closest('[data-hand]')
+  if(!choice)return
+  native('hand_cue',{kind:Number(choice.dataset.hand)})
+  for(const b of handTools.querySelectorAll('[data-hand]'))b.classList.toggle('chosen',b===choice)
+}
+on('hand-state',result=>{
+  $('#mouse-play').setAttribute('aria-pressed',String(result===1))
+  if(result!==1 && handTools.open)handTools.close()
+  if(result===-2)window.alert(t('未能恢复指针，请在系统鼠标设置中重新应用指针方案'))
+  else if(result<0)window.alert(t('无法切换指针，已保留系统鼠标'))
+})
 $('#options').onclick=()=>screen==='library'?navigate('settings'):back()
 $('#close').onclick=()=>{ navigate('library'); pocket(false) }
 $('#home').onclick=()=>{

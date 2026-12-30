@@ -11,6 +11,7 @@ mod activity_check;
 mod activity;
 mod alarm;
 mod music;
+mod mouse;
 mod computer;
 mod updates;
 mod visibility;
@@ -182,6 +183,7 @@ fn place_panel(app: &AppHandle) -> Result<()> {
 fn pocket(app: AppHandle, open: bool) -> Result<()> {
     let panel = window(&app, "panel")?;
     if open {
+        mouse::restore(&window(&app, "pet")?)?;
         show_pet(&app)?;
         place_panel(&app)?;
         panel.show().map_err(err)?;
@@ -197,6 +199,7 @@ fn show_pet(app: &AppHandle) -> Result<()> {
 #[tauri::command]
 fn home(app: AppHandle) -> Result<()> {
     let pet = window(&app, "pet")?;
+    mouse::restore(&pet)?;
     let (w, h) = size(&pet)?;
     let screen = area(&pet, true)?;
     let p = screen.launch_position(None, w, h);
@@ -255,6 +258,7 @@ fn resize_pet(app: AppHandle, width: u32, display: u32, initial: bool) -> Result
         return Err("Invalid reminder size".into());
     }
     let pet = window(&app, "pet")?;
+    mouse::restore(&pet)?;
     let (a, saved) = if initial {
         saved_screen(&pet)?
     } else {
@@ -322,17 +326,24 @@ fn cursor(win: &WebviewWindow) -> Result<Point> {
     let p = win.cursor_position().map_err(err)?.to_logical::<f64>(scale);
     Ok(Point { x: p.x, y: p.y })
 }
+#[derive(Serialize)]
+struct Pointer {
+    #[serde(flatten)]
+    point: Point,
+    buttons: u32,
+}
 #[tauri::command]
-fn pointer(window: WebviewWindow) -> Result<Point> {
+fn pointer(window: WebviewWindow) -> Result<Pointer> {
+    require_pet(&window)?;
     let p = cursor(&window)?;
     let origin = position(&window)?;
     #[cfg(feature = "native-check")]
     if let Some(path) = native_check::pointer_path() {
-        return Ok(path);
+        return Ok(Pointer { point: path, buttons: 0 });
     }
-    Ok(Point {
-        x: p.x - origin.x,
-        y: p.y - origin.y,
+    Ok(Pointer {
+        point: Point { x: p.x - origin.x, y: p.y - origin.y },
+        buttons: mouse::buttons(),
     })
 }
 pub(crate) fn require_pet(window: &WebviewWindow) -> Result<()> {
@@ -397,6 +408,10 @@ fn tray_action(app: &AppHandle, id: &str) -> Result<()> {
                 serde_json::json!({"type":"timer","value":{"op":"cancel"}}),
             )
             .map_err(err),
+        "mouse" => mouse::toggle_hand(app.clone()),
+        "follow" => app
+            .emit_to("pet", "pet-command", serde_json::json!({"type":"mouse"}))
+            .map_err(err),
         "home" => home(app.clone()),
         "toggle" => visibility::request(app, None),
         "random" | "sleep" => {
@@ -412,13 +427,13 @@ fn tray_action(app: &AppHandle, id: &str) -> Result<()> {
     }
 }
 
-struct TrayItems([MenuItem<tauri::Wry>; 7]);
+struct TrayItems([MenuItem<tauri::Wry>; 9]);
 
 #[tauri::command]
 fn localize_menu(
     app: AppHandle,
     items: tauri::State<'_, TrayItems>,
-    labels: [String; 7],
+    labels: [String; 9],
     title: String,
 ) -> Result<()> {
     for (item, label) in items.0.iter().zip(labels) {
@@ -434,11 +449,16 @@ fn localize_menu(
 }
 
 fn main() {
+    #[cfg(target_os = "windows")]
+    if mouse::windows_hand::guard_mode() {
+        return;
+    }
     if activity::hook_mode() {
         return;
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(mouse::Follow::default())
         .manage(AlarmAnchor::default())
         .manage(updates::Pending::default())
         .manage(activity::Activity::default())
@@ -464,6 +484,10 @@ fn main() {
             updates::open_releases,
             pointer,
             hit_test,
+            mouse::toggle_hand,
+            mouse::hand_cue,
+            mouse::mouse_mode,
+            mouse::mouse_step,
             drag_pet,
             pocket,
             resize_pet,
@@ -475,7 +499,11 @@ fn main() {
         ])
         .setup(|app| {
             #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            {
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                extern "C" { fn pet_hand_recover(); }
+                unsafe { pet_hand_recover() }
+            }
             visibility::install(app.handle().clone());
             #[cfg(feature = "native-check")]
             native_check::install(app);
@@ -491,11 +519,15 @@ fn main() {
                 item("home", "回到右下角")?,
                 item("quit", "退出哆啦 A 梦")?,
                 MenuItem::with_id(app, "cancel_timer", "结束计时", false, None::<&str>)?,
+                item("mouse", "圆手指针 · 开启 / 退出")?,
+                item("follow", "跟随伙伴 · 开启 / 退出")?,
             ];
             let menu = Menu::with_items(
                 app,
                 &[
                     &items[0],
+                    &items[7],
+                    &items[8],
                     &items[6],
                     &items[1],
                     &items[2],
@@ -534,8 +566,18 @@ fn main() {
                 }
             }
         })
-        .run(tauri::generate_context!())
-        .expect("无法启动哆啦 A 梦");
+        .build(tauri::generate_context!())
+        .expect("无法启动哆啦 A 梦")
+        .run(|_app, _event| {
+            #[cfg(target_os = "windows")]
+            if matches!(_event, tauri::RunEvent::Exit) {
+                mouse::windows_hand::stop();
+            }
+            #[cfg(target_os = "macos")]
+            if matches!(_event, tauri::RunEvent::Exit) {
+                mouse::stop_hand();
+            }
+        });
 }
 
 #[cfg(test)]

@@ -1,3 +1,4 @@
+import {handCursor} from './hand-cursor.mjs'
 import { build, context } from 'esbuild'
 import { cp, mkdir, readFile, readdir, writeFile, copyFile, unlink } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -130,6 +131,7 @@ for(const scene of catalog.affect) {
   await writeFile(resolve('dist/story',scene.file),bytes)
 }
 await writeFile('dist/pet.glb',glb)
+await writeFile('dist/hand-cursor.png',await handCursor(glb))
 await writeFile('dist/catalog.json',JSON.stringify(catalog))
 for(const f of ['index.html','panel.html','portrait.png']) await copyFile('src/'+f,'dist/'+f)
 await cp('assets/sounds','dist/sounds',{recursive:true})

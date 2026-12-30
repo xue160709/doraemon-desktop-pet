@@ -159,7 +159,14 @@ export async function stage(canvas) {
     renderer.render(scene, camera)
   }).observe(canvas)
 
-  function draw(state, clock, dt, point, applyRotor, mouth) {
+  const spin=moves.findIndex(m=>m.id==='Spin')
+  function draw(state, clock, dt, point, applyRotor, mouth, gesture) {
+    if(gesture){
+      const {type,t,u,start}=gesture
+      state={mode:'idle',serial:'gesture-'+start,index:0,scene:null,face:-1,storyFace:-1,idleFace:-1,gaze:true}
+      if(type==='give' || type==='invite') Object.assign(state,{mode:'playing',scene:'InviteSoft',elapsed:u*3.4})
+      if(type==='dizzy' && t<1.12) Object.assign(state,{mode:'playing',index:spin,elapsed:t/1.12*moves[spin].duration})
+    }
     const playing = state.mode === 'playing', asleep = state.mode === 'sleep', held = state.mode === 'drag'
     const expression = state.chapter || state.scene ? -1 : state.face >= 0 ? state.face : state.storyFace
     const key = state.serial + '/' + expression + '/' + (state.mode==='idle' && expression<0?state.idleFace:'')
@@ -264,8 +271,51 @@ export async function stage(canvas) {
       }
     }
     if (expression >= 0 && !asleep && !held) face(facePresets[expression], neckLift(bones.Head.quaternion))
+    let prizeZoom=1
+    if(gesture){
+      const {type,u,t,side}=gesture
+      if(type==='slap'){
+        const bounce=sin(Math.PI*u)*Math.exp(-u*2)
+        bones['UpperArm_'+side].rotateZ((side==='L'?1:-1)*bounce*.66)
+        bones['Forearm_'+side].rotateY((side==='L'?-1:1)*bounce*.5)
+        face(expressions[2][1],0)
+      }else if(type==='hold'){
+        const lift=.68+.06*sin(t*6)
+        bones['UpperArm_'+side].rotateZ((side==='L'?1:-1)*lift)
+        bones['Forearm_'+side].rotateY((side==='L'?-1:1)*.48)
+        bones.Head.rotateZ((side==='L'?-1:1)*.12)
+        face({...expressions[2][1],lookX:side==='L'?.45:-.45},0)
+      }else if(type==='pocket'){
+        const prize=gesture.prize,peek=smoothstep(t,.24,.73)*(1-smoothstep(t,1.5,1.91))
+        bones.Head.rotateX(.32*sin(Math.PI*Math.min(1,t/.76))-(prize==='copter'?.21:0)*peek)
+        bones.Head.rotateY(-.26*peek)
+        if(prize==='empty')bones.Head.rotateZ(.27*sin(t*8)*peek)
+        else bones.UpperArm_R.rotateZ(-peek*(prize==='snack'?1.05:.64))
+        if(prize==='grow' || prize==='shrink')prizeZoom=1+(prize==='grow'?.09:-.34)*peek
+        const happy=prize==='snack' || prize==='copter'
+        face({...expressions[t<.46 || !happy?8:2][1],lookY:-.7+peek*(prize==='copter'?1.4:.8),lookX:-.68*peek},0)
+      }else if(type==='watch'){
+        bones.Head.rotateY(.33*sin(28*t))
+        face({...expressions[8][1],lookX:sin(28*t)},0)
+      }else if(type==='dizzy' && t>=1.12){
+        const fall=smoothstep(t,1.12,1.54)*(1-smoothstep(t,2.22,2.70))
+        bones.Root.rotation.z+=fall*1.36
+        bones.Root.position.x+=fall*.56
+        bones.Root.position.y+=fall*.12
+        bones.Head.rotateZ(.15*sin(17*t)*fall)
+        face(expressions[10][1],0)
+      }
+    }
+    if(state.mouseFlight){
+      const {lean,flight}=state.mouseFlight
+      const swing=sin(clock*7)*.09*flight
+      bones.Spine.rotateX(lean*.19)
+      bones.Head.rotateX(flight*.18-lean*.09)
+      bones.Thigh_L.rotateX(lean*.18+swing)
+      bones.Thigh_R.rotateX(lean*.18-swing)
+    }
     if (blend > 0) { blend = Math.max(0, blend - dt / .21); transition.mix(smoothstep(blend, 0, 1)) }
-    const aim = playing ? SIDE_YAW[move.id] ?? (move.view[0] + move.view[1]) * .14 : 0
+    const aim = state.mouseYaw ?? (playing ? SIDE_YAW[move.id] ?? (move.view[0] + move.view[1]) * .14 : 0)
     yaw = damp(yaw, degToRad(aim), 7, dt)
     // Pull back while the door is on stage, returning to the idle framing.
     const portal = move?.portal
@@ -273,7 +323,7 @@ export async function stage(canvas) {
     const wide = portal ? smoothstep(edge, 0, .55) : 0
     const [x,y,z,span] = portal?.view ?? [0,.79,0,HEIGHT]
     target.set(x * wide, .79 + (y - .79) * wide, z * wide)
-    const zoom = T.MathUtils.lerp(1, Math.min(HEIGHT / 2.1, 2 * camera.right / span), wide)
+    const zoom = prizeZoom*T.MathUtils.lerp(1, Math.min(HEIGHT / 2.1, 2 * camera.right / span), wide)
     if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix() }
     camera.position.setFromSphericalCoords(6, PI / 2 - degToRad(4.5), yaw).add(target)
     camera.lookAt(target); camera.updateMatrixWorld()
@@ -281,7 +331,7 @@ export async function stage(canvas) {
     const contact = floor(null)
     place(contact)
     const lift = Math.min(contact[0].y, contact[1].y)
-    shadow.children[0].material.opacity = held || lift > .65 ? 0 : .18 * Math.exp(-7 * lift)
+    shadow.children[0].material.opacity = held || lift > .65 ? 0 : .18 * Math.exp(-7 * lift) * (1-(state.mouseFlight?.flight??0))
     mask.set(state.scene, state.elapsed)
     mask.placeShadow(shadow)
     shadow.updateMatrixWorld(true)
@@ -338,5 +388,17 @@ export async function stage(canvas) {
     const r = project('Hand_R'), rx = r.x - x, ry = r.y - y
     return lx * lx + ly * ly < rx * rx + ry * ry ? 'L' : 'R'
   }
-  return { draw, hit, zone, handSide, resize }
+  function handArea(x,y,offset=8) {
+    // Palm centre sits 8 points below and right of the actual hotspot.
+    const palmX=x+offset,palmY=y+offset
+    for(const side of ['R','L']){
+      const p=project('Hand_'+side)
+      if(Math.hypot(palmX-p.x,palmY-p.y)<.082*h/HEIGHT+9)return side
+    }
+    const p=project('Spine',0,-45,160)
+    if(Math.hypot((palmX-p.x)/(.144*h/HEIGHT),(palmY-p.y)/(.079*h/HEIGHT))<1)return 'pocket'
+    return ''
+  }
+  function pocketOrigin(){return {...project('Spine',0,-45,160),h}}
+  return { draw, hit, zone, handSide, handArea, pocketOrigin, resize }
 }

@@ -208,3 +208,13 @@ int pet_tray_matches(void *pointer, int marked) {
     return [item.button.title isEqualToString:marked ? @"⏰" : @""];
 }
 #endif
+
+unsigned int pet_mouse_buttons(void) {
+    return (unsigned int)(NSEvent.pressedMouseButtons & 7);
+}
+
+#ifdef PET_NATIVE_CHECK
+int pet_mouse_ignored(void *window) {
+    return [(__bridge NSWindow *)window ignoresMouseEvents] ? 1 : 0;
+}
+#endif

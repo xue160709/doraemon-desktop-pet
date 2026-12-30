@@ -40,6 +40,8 @@ Choose **Actions → Sing** for an eight-second microphone performance or **Face
 | Double-click or drag | Jump or change position |
 | Choose Sleep, then tap | Rest and wake up |
 
+**Take him along.** Hover over either hand for 0.4 seconds, then move away when he raises it. No click or setup needed. Move far enough ahead and he flies after you. Stop for six seconds and he heads home. Hover over the pocket for a surprise. The rotor starts a flight. On Mac and Windows, the arrow in the panel toggles the optional round cursor.
+
 **Stop** appears when you start an action. Expand **Playback** to pause, resume, skip or see progress. **Play all** runs all 32 in order. Select a face to pin it, then click again or choose **Auto face** to reset. The tray menu can show, hide, reposition or quit the app.
 
 Choose S, M, L or XL. XL defaults to twice L. Adjust it from 1.5× to 3× as screen space permits. Size, language and interaction preferences stay on your device. You can toggle idle actions, gaze, sound and effects independently.

@@ -243,3 +243,9 @@ int pet_activate(int source) {
     if (IsIconic(t.found)) ShowWindowAsync(t.found,SW_RESTORE);
     return SetForegroundWindow(t.found)!=0;
 }
+
+unsigned int pet_mouse_buttons(void) {
+    return ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) ? 1u : 0u)
+         | ((GetAsyncKeyState(VK_RBUTTON) & 0x8000) ? 2u : 0u)
+         | ((GetAsyncKeyState(VK_MBUTTON) & 0x8000) ? 4u : 0u);
+}
