@@ -27,8 +27,8 @@ extern "C" {
 }
 
 impl RawSample {
-    fn read(applications: bool) -> Self {
-        let mut out = Self {
+    fn unknown() -> Self {
+        Self {
             cpu_idle: 0,
             cpu_total: 0,
             slept_ms: -1,
@@ -42,7 +42,11 @@ impl RawSample {
             quiet: -1,
             displays: -1,
             app: [0; 256],
-        };
+        }
+    }
+
+    fn read(applications: bool) -> Self {
+        let mut out = Self::unknown();
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         // SAFETY: native.h matches the repr(C) layout and writes only within
         // this initialized buffer. The pointer is not retained by either OS.
@@ -273,7 +277,7 @@ mod tests {
     fn deltas_and_unknowns() {
         let mut sampler = Counters::default();
         let mut read = |idle, total, ms| {
-            let mut raw = RawSample::read(false);
+            let mut raw = RawSample::unknown();
             raw.cpu_idle = idle;
             raw.cpu_total = total;
             raw.slept_ms = ms;
@@ -284,6 +288,8 @@ mod tests {
         let first = read(400, 1000, 50);
         assert!(first.application.is_none() && first.battery.is_none() && first.cpu.is_none());
         assert_eq!(read(450, 1200, 51).cpu, Some(75));
+        assert_eq!(read(450, 1200, 51).cpu, None);
+        assert_eq!(read(500, 1300, 51).cpu, Some(50));
         assert_eq!(read(10, 20, 52).cpu, None);
         let wake = read(15, 40, 5020);
         assert!(wake.woke && wake.cpu.is_none());
@@ -297,10 +303,17 @@ mod tests {
         let mut sampler = Counters::default();
         let first = sampler.sample(RawSample::read(false), false);
         assert!(first.application.is_none() && first.fullscreen.is_none());
-        std::thread::sleep(std::time::Duration::from_millis(300));
-        let second = sampler.sample(RawSample::read(false), false);
-        eprintln!("Local sample without foreground app: {second:?}");
-        assert!(second.cpu.is_some() && second.idle_seconds.is_some());
-        assert!(second.displays.is_some());
+        // Some hosts return the same tick counters to adjacent callers.
+        // Require a real delta within one normal sampling interval.
+        for _ in 0..5 {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            let next = sampler.sample(RawSample::read(false), false);
+            assert!(next.application.is_none() && next.fullscreen.is_none());
+            assert!(next.idle_seconds.is_some() && next.displays.is_some());
+            if next.cpu.is_some() {
+                return;
+            }
+        }
+        panic!("No CPU counter change across five native samples");
     }
 }

@@ -4,9 +4,41 @@ use super::*;
 use std::{
     process::{Command, Stdio},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tauri::Listener;
+
+// Window visibility survives a reload, but the previous document's event
+// listeners do not. Wait for the new WebView to observe a specific state.
+fn wait_for(view: &WebviewWindow, condition: &str, label: &str, seconds: u64) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let event = format!(
+        "activity-check-ready-{}",
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    );
+    let (send, recv) = std::sync::mpsc::channel();
+    view.app_handle().once_any(event.clone(), move |_| {
+        let _ = send.send(());
+    });
+    let probe = format!(
+        r#"(()=>{{
+          if(window.resettingActivity || !window.__TAURI_INTERNALS__ || !({condition}))return
+          window.__TAURI_INTERNALS__.invoke('plugin:event|emit_to',{{
+            target:{{kind:'AnyLabel',label:'pet'}},event:'{event}',payload:true
+          }})
+        }})()"#
+    );
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(seconds) {
+        let _ = view.eval(&probe);
+        if recv.recv_timeout(Duration::from_millis(150)).is_ok() {
+            return;
+        }
+    }
+    eprintln!("Timed out waiting for {label} in {}", view.label());
+    std::process::exit(1);
+}
 
 pub fn install(app: &tauri::App) {
     assert!(app.config().identifier.ends_with(".activity.check"));
@@ -34,31 +66,30 @@ pub fn install(app: &tauri::App) {
     thread::spawn(move || {
         let pet = window(&handle, "pet").unwrap();
         let panel = window(&handle, "panel").unwrap();
-        for attempt in 0..600 {
-            if pet.is_visible().unwrap_or(false) {
-                break;
-            }
-            if [50, 150, 300].contains(&attempt) {
-                for (w, entry) in [(&pet, "main.js"), (&panel, "panel.js")] {
-                    w.eval(format!(r#"(()=>{{
-                      const log=payload=>window.__TAURI_INTERNALS__.invoke('plugin:event|emit_to',{{
-                        target:{{kind:'AnyLabel',label:'pet'}},event:'check-activity',payload
-                      }})
-                      log('{entry} '+document.readyState+' '+document.title+' '+(document.querySelector('canvas')?.clientWidth??'-'))
-                    }})()"#)).unwrap();
-                }
-            }
-            thread::sleep(Duration::from_millis(100));
-        }
+        let ready = "document.querySelector('#pet')?.dataset.ready==='true'";
+        wait_for(&pet, ready, "initial model", 120);
         if !pet.is_visible().unwrap_or(false) {
-            eprintln!("Pet did not signal readiness within 60 seconds");
+            eprintln!("Pet is hidden after startup");
             std::process::exit(1)
         }
         eprintln!("Native window ready");
         for w in [&pet, &panel] {
-            w.eval(r#"localStorage.setItem('dora-language','zh');localStorage.setItem('dora-settings-v1','{"sound":false,"alarmSound":false,"sensing":false}');localStorage.removeItem('dora-sources-v1');location.reload()"#).unwrap();
+            w.eval(r#"
+              window.resettingActivity=true
+              localStorage.setItem('dora-language','zh')
+              localStorage.setItem('dora-settings-v1','{"sound":false,"alarmSound":false,"sensing":false}')
+              localStorage.removeItem('dora-sources-v1')
+              localStorage.removeItem('dora-question-previews-v1')
+              location.reload()
+            "#).unwrap();
         }
-        thread::sleep(Duration::from_millis(3000));
+        wait_for(&pet, ready, "reloaded model", 120);
+        wait_for(
+            &panel,
+            "document.querySelector('#cards button')",
+            "reloaded panel",
+            30,
+        );
         for w in [&pet, &panel] {
             w.eval(
                 r#"
@@ -120,7 +151,12 @@ fn check_activity(
                 .unwrap();
         };
         pocket(app.clone(), true).unwrap();
-        wait(700);
+        wait_for(
+            panel,
+            "$('#pocket').dataset.mode!=='loading'",
+            "panel state",
+            15,
+        );
         panel
             .eval(
                 r#"
@@ -129,7 +165,13 @@ fn check_activity(
         "#,
             )
             .unwrap();
-        wait(1800);
+        wait_for(pet, "$('#pet').dataset.action==='Sing'", "singing", 15);
+        wait_for(
+            panel,
+            "$('#pocket').dataset.playing==='Sing'",
+            "singing controls",
+            15,
+        );
         pet.eval(
             r#"
           requireCheck($('#pet').dataset.action==='Sing','sing from native action panel')
@@ -142,7 +184,12 @@ fn check_activity(
           $('#groups button:last-child').click()
           $('#cards button:last-child').click()
         "#).unwrap();
-        wait(800);
+        wait_for(
+            pet,
+            "$('#pet').dataset.face==='34'",
+            "singing expression",
+            15,
+        );
         pet.eval(r#"
           requireCheck($('#pet').dataset.face==='34' && $('#pet').dataset.action!=='Sing','sing expression replaces mic')
         "#).unwrap();
@@ -155,12 +202,22 @@ fn check_activity(
           window.tapSource=s=>$('[data-source="'+s+'"] [role=switch]').click()
           for(const s of ['codex','claude','antigravity','deepseek']) tapSource(s)
         "#).unwrap();
-        wait(2800);
+        wait_for(
+            panel,
+            r#"[...document.querySelectorAll('[data-source] [aria-checked=true]')].filter(b=>b.parentElement.querySelector('p').textContent==='正在监听').length===4 && !$('[data-source=claude] .hook').disabled"#,
+            "four subscriptions and Hook control",
+            20,
+        );
         panel.eval(r#"
           requireCheck([...document.querySelectorAll('[data-source] [aria-checked=true]')].filter(b=>b.parentElement.querySelector('p').textContent==='正在监听').length===4,'four native subscriptions')
           $('[data-source=claude] .hook').click();$('#hook-confirm').click()
         "#).unwrap();
-        wait(850);
+        wait_for(
+            panel,
+            "$('[data-source=claude] .hook').textContent==='卸载 Hook'",
+            "Hook installation",
+            15,
+        );
         let settings = tmp.join(".claude/settings.json");
         assert!(fs::read_to_string(&settings)
             .unwrap()
@@ -190,7 +247,7 @@ fn check_activity(
             .unwrap();
         let result = child.wait_with_output().unwrap();
         assert!(result.status.success() && result.stdout.is_empty());
-        wait(2500);
+        wait_for(pet, "!$('#activity-notice').hidden && $('#activity-notice strong').textContent.includes('Claude Code')", "Hook delivery", 15);
         pet.eval(r#"requireCheck(!$('#activity-notice').hidden && $('#activity-notice strong').textContent.includes('Claude Code'),'standalone Hook delivery')"#).unwrap();
         panel
             .eval(
@@ -201,7 +258,7 @@ fn check_activity(
         "#,
             )
             .unwrap();
-        wait(650);
+        wait_for(panel, "!$('[data-source=claude] .hook').disabled && $('[data-source=claude] .hook').textContent==='添加 Hook'", "Hook removal", 15);
         assert!(!lease.exists());
         assert!(!fs::read_to_string(&settings)
             .unwrap()
@@ -226,14 +283,24 @@ fn check_activity(
             3,
             json!({"type":"approval/asked","data":{"id":"permission"}}),
         );
-        wait(5200);
+        wait_for(
+            pet,
+            "$('#activity-view').textContent.includes('4')",
+            "four pending requests",
+            20,
+        );
         assert!(!lease.exists());
         pet.eval(r#"
           requireCheck(!$('#activity-notice').hidden && $('#activity-notice').dataset.kind==='question','question has priority')
           requireCheck($('#activity-view').textContent.includes('4'),'four pending requests')
           $('#activity-view').click()
         "#).unwrap();
-        wait(750);
+        wait_for(
+            panel,
+            "!$('#activity-list').hidden && document.querySelectorAll('.activity-item').length===4",
+            "activity list",
+            15,
+        );
         panel.eval(r#"
           requireCheck(!$('#activity-list').hidden && document.querySelectorAll('.activity-item').length===4 && !$('#activity-list').textContent.includes('secret'),'panel routed without text')
         "#).unwrap();
@@ -249,12 +316,22 @@ fn check_activity(
             2,
             json!({"type":"PLANNER_RESPONSE","status":"DONE","content":"secret"}),
         );
-        wait(3200);
+        wait_for(
+            pet,
+            "$('#activity-notice').dataset.kind==='approval'",
+            "approval after replies",
+            15,
+        );
         pet.eval(r#"
           requireCheck($('#activity-notice').dataset.kind==='approval' && !$('#activity-notice').hidden,'answers clear independently')
           $('#activity-later').click()
         "#).unwrap();
-        wait(400);
+        wait_for(
+            panel,
+            "$('#activity-list').textContent.includes('已暂缓')",
+            "snoozed approval",
+            15,
+        );
         panel.eval(r#"
           requireCheck($('#activity-list').textContent.includes('已暂缓'),'snooze retained in panel')
         "#).unwrap();
@@ -262,19 +339,34 @@ fn check_activity(
             3,
             json!({"type":"approval/decided","data":{"id":"permission"}}),
         );
-        wait(2700);
+        wait_for(
+            panel,
+            "!document.querySelector('.activity-item[data-kind=approval]')",
+            "resolved approval",
+            15,
+        );
         panel.eval(r#"
           requireCheck(!document.querySelector('.activity-item[data-kind=approval]'),'resolved approval removed')
           $('#sources-tab').click()
           $('#question-previews button').click()
           $('#events-tab').click()
         "#).unwrap();
-        wait(1000);
+        wait_for(
+            panel,
+            "$('#question-previews button').getAttribute('aria-checked')==='true'",
+            "preview opt-in",
+            15,
+        );
         append(
             1,
             json!({"type":"assistant","message":{"content":[{"type":"tool_use","name":"AskUserQuestion","id":"again","input":{"questions":[{"question":"示例提问","options":[{"label":"secret"}]}]}}]}}),
         );
-        wait(3200);
+        wait_for(
+            panel,
+            "$('.question-excerpt')?.textContent==='示例提问'",
+            "enabled question preview",
+            15,
+        );
         pet.eval(r#"
           requireCheck(!$('#activity-notice').hidden && !$('#activity-notice').textContent.includes('示例提问') && !JSON.stringify(localStorage).includes('示例提问'),'excerpt excluded from bubble and storage')
         "#).unwrap();
@@ -284,13 +376,23 @@ fn check_activity(
           $('#question-previews button').click()
           $('#events-tab').click()
         "#).unwrap();
-        wait(600);
+        wait_for(
+            panel,
+            "!$('.question-excerpt') && !!$('.activity-item[data-kind=question]')",
+            "preview revocation",
+            15,
+        );
         panel.eval(r#"
           requireCheck(!$('.question-excerpt') && !!$('.activity-item[data-kind=question]'),'revocation keeps pending state without text')
           $('#sources-tab').click()
           for(const s of ['codex','claude','antigravity','deepseek']) tapSource(s)
         "#).unwrap();
-        wait(900);
+        wait_for(
+            pet,
+            "localStorage.getItem('dora-sources-v1')==='[]' && $('#activity-notice').hidden",
+            "opt-out",
+            15,
+        );
         pet.eval(r#"
           requireCheck(localStorage.getItem('dora-sources-v1')==='[]' && $('#activity-notice').hidden,'no state after opt-out')
           report('PASS')
