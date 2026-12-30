@@ -5,7 +5,7 @@ export const catalog=JSON.parse(readFileSync('dist/catalog.json'))
 // A full sequence submits hundreds of skinned frames. Prefer the native
 // Metal backend on a Mac and allow the software fallback on headless CI.
 const args=process.platform==='darwin'?['--enable-gpu','--use-angle=metal']:['--enable-unsafe-swiftshader']
-export const browser=await chromium.launch({args})
+export const browser=await chromium.launch({args,channel:process.env.PET_CHROMIUM_CHANNEL || undefined})
 export const page=await browser.newPage({viewport:{width:828,height:570},deviceScaleFactor:1.5})
 page.setDefaultTimeout(30000)
 export const errors=[]

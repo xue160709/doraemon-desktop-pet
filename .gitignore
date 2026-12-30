@@ -17,4 +17,3 @@ src-tauri/gen/
 *.keystore
 *.jks
 /brand-film
-/test
