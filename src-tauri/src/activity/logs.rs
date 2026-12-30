@@ -31,7 +31,7 @@ pub(super) fn roots(home: &Path, source: Source) -> Vec<PathBuf> {
     }
 }
 
-fn session<'a>(src: Source, path: &'a Path) -> Option<&'a str> {
+fn session(src: Source, path: &Path) -> Option<&str> {
     let parts: Vec<_> = path.iter().map(|s| s.to_str()).collect::<Option<_>>()?;
     let id = match (src, parts.as_slice()) {
         (Codex, [_, _, _, name]) if name.starts_with("rollout-") => {

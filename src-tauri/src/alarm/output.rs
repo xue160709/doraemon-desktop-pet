@@ -70,7 +70,7 @@ struct Inbox {
 impl Inbox {
     fn play(&mut self, wav: &'static [u8], cue: Cue) -> bool {
         if wav.len() <= 44
-            || wav.len() % 2 != 0
+            || !wav.len().is_multiple_of(2)
             || (cue != Cue::Timer && self.owner == Some(Cue::Timer))
         {
             return false;

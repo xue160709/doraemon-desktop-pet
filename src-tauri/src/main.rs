@@ -222,16 +222,23 @@ fn remember_move(
     remember(win, saved, screen)
 }
 
-#[tauri::command]
-fn resize_pet(app: AppHandle, width: u32, display: u32, initial: bool) -> Result<Layout> {
-    if ![192, 256, 320].contains(&width) && !((480..=960).contains(&width) && width % 16 == 0) {
+fn validate_pet_size(width: u32, display: u32) -> Result<()> {
+    let preset = matches!(width, 192 | 256 | 320);
+    let extra_large = (480..=960).contains(&width) && width.is_multiple_of(16);
+    if !(preset || extra_large) {
         return Err("Invalid pet size".into());
     }
     if display != width
-        && (width > 320 || display < width || display > width * 3 / 2 || display % 8 != 0)
+        && (!preset || !(width..=width * 3 / 2).contains(&display) || !display.is_multiple_of(8))
     {
         return Err("Invalid reminder size".into());
     }
+    Ok(())
+}
+
+#[tauri::command]
+fn resize_pet(app: AppHandle, width: u32, display: u32, initial: bool) -> Result<Layout> {
+    validate_pet_size(width, display)?;
     let pet = window(&app, "pet")?;
     mouse::restore(&pet)?;
     let (screen, saved) = if initial {
@@ -568,6 +575,26 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_presets_allow_temporary_reminder_enlargement() {
+        for base in [192, 256, 320] {
+            let maximum = base * 3 / 2;
+            for display in (base..=maximum).step_by(8) {
+                assert!(validate_pet_size(base, display).is_ok());
+            }
+            for display in [base - 8, base + 1, maximum + 8, u32::MAX] {
+                assert!(validate_pet_size(base, display).is_err());
+            }
+        }
+        for xl in (480..=960).step_by(16) {
+            assert!(validate_pet_size(xl, xl).is_ok());
+            assert!(validate_pet_size(xl, xl + 8).is_err());
+        }
+        for invalid in [0, 191, 224, 384, 464, 488, 961, u32::MAX] {
+            assert!(validate_pet_size(invalid, invalid).is_err());
+        }
+    }
+
     #[test]
     fn upgrade_a_saved_large_window_to_extra_large() {
         let a = Area {

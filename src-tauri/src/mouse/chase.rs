@@ -102,12 +102,11 @@ impl Chase {
         } else {
             self.behind = 0.;
         }
-        if buttons == 0 && (gap > 3. || self.behind >= 0.30 || (m.returning && gap > 1.5)) {
-            if m.flight == 0. || m.landing {
-                self.airborne = 0.;
-                m.landing = false;
-                m.flight = m.flight.max(0.001);
-            }
+        let needs_lift = gap > 3. || self.behind >= 0.30 || (m.returning && gap > 1.5);
+        if buttons == 0 && needs_lift && (m.flight == 0. || m.landing) {
+            self.airborne = 0.;
+            m.landing = false;
+            m.flight = m.flight.max(0.001);
         }
         if m.flight > 0. {
             self.airborne += dt;

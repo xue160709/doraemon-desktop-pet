@@ -44,7 +44,8 @@ fn main() {
                 .file("music_windows.c")
                 .compile("pet_native");
             for lib in [
-                "advapi32", "shell32", "user32", "gdi32", "winmm", "comctl32", "mmdevapi", "ole32", "uuid",
+                "advapi32", "shell32", "user32", "gdi32", "winmm", "comctl32", "mmdevapi", "ole32",
+                "uuid",
             ] {
                 println!("cargo:rustc-link-lib={lib}");
             }
