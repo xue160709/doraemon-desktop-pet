@@ -1,9 +1,9 @@
 {
   "version": "1.4.0",
   "notes": {
-    "zh": "在动作面板点一下箭头，开启「鼠标玩法」。在 macOS 上，指针会变成哆啦 A 梦的圆手。和他击个掌、戳戳红鼻子，或在口袋上停一停，看看会掏出什么。右键点箭头还能试用道具。在 Windows 上，迷你哆啦 A 梦会跟着指针走、跑，甩得够快就戴上竹蜻蜓飞起来。再点一次箭头即可退出。",
-    "en": "Click the arrow in the actions panel to start Mouse play. On macOS, your pointer becomes Doraemon’s round hand. Give him a high five, tap his red nose or pause over his pocket for a surprise. Right-click the arrow to try the gadgets. On Windows, a tiny Doraemon walks or runs alongside your pointer. Flick it fast and he takes off with his propeller. Click the arrow again to stop.",
-    "ja": "アクションパネルの矢印をクリックすると「マウス遊び」が始まります。macOSではポインタがドラえもんの丸い手に。ハイタッチしたり、赤い鼻をつついたり、ポケットの上で少し待ってみてね。矢印を右クリックすると道具も試せます。Windowsでは小さなドラえもんがポインタを追って歩いたり走ったり。素早く動かすとタケコプターで飛んでいきます。もう一度矢印をクリックすると終了します。",
-    "ko": "동작 패널의 화살표를 클릭해 ‘마우스 놀이’를 시작하세요. macOS에서는 포인터가 도라에몽의 동그란 손으로 변해요. 하이파이브를 하거나 빨간 코를 톡 건드려 보세요. 주머니 위에 잠시 멈추면 뭐가 나올까요? 화살표를 우클릭하면 도구도 써 볼 수 있어요. Windows에서는 꼬마 도라에몽이 포인터를 따라 걷고 뛰어요. 마우스를 휙 움직이면 대나무 헬리콥터로 날아올라요. 화살표를 다시 클릭하면 놀이가 끝나요."
+    "zh": "把鼠标停在哆啦 A 梦的手上约 0.4 秒，等他抬手后移开，他就会跟着走。甩远一点，他会戴上竹蜻蜓飞过来。停在口袋上还能抽道具。普通鼠标就能玩。macOS 和 Windows 都可以点面板顶部的箭头开关圆手。右键点箭头，在 macOS 上可以试道具，在 Windows 上可以开关持续跟随。",
+    "en": "Rest the pointer on Doraemon’s hand for about 0.4 seconds. When he lifts it, move away and he’ll follow. Flick farther and he’ll fly over with his propeller. Hover over his pocket for a surprise. Your usual pointer works, too. Click the arrow in the panel to toggle the round hand on macOS and Windows. Right-click it to preview gadgets on macOS or toggle continuous following on Windows.",
+    "ja": "ドラえもんの手にマウスポインタを約0.4秒合わせ、手を上げたらポインタを動かしてみよう。歩いてついてきて、遠くに離れるとタケコプターで飛んできます。ポケットに合わせると道具が出てくることも。いつものポインタで遊べます。macOSとWindowsでは、パネル上部の矢印をクリックして丸い手に切り替えられます。右クリックすると、macOSでは道具を試せて、Windowsではずっとついてくるモードを切り替えられます。",
+    "ko": "도라에몽의 손에 마우스 포인터를 약 0.4초 올려 두세요. 손을 들면 포인터를 움직여 보세요. 걸어서 따라오다가 멀리 떨어지면 대나무 헬리콥터로 날아와요. 주머니에 포인터를 올리면 도구도 꺼내 줘요. 평소 쓰던 포인터로도 놀 수 있어요. macOS와 Windows에서는 패널 위쪽 화살표를 클릭해 동그란 손을 켜거나 끌 수 있어요. 화살표를 우클릭하면 macOS에서는 도구를 미리 보고 Windows에서는 계속 따라오기를 켜거나 끌 수 있어요."
   }
 }

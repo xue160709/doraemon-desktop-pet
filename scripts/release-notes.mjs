@@ -52,4 +52,4 @@ Mac App 使用临时签名，安装包未签名，未经 Apple 公证。Windows 
 
 The Mac app is ad hoc signed and not notarized. Installers are unsigned. Verify your download and follow the guides above.
 
-32 段动作、32 种表情和四档大小。右键角色 → 设置，可直接切换语言。点「关于与更新 → GitHub 源码」可打开[开源仓库](${base})。非官方爱好者作品，无内购、无订阅。原创代码采用 MIT 许可，按现状提供，不作担保。角色及第三方素材的权利归各自权利人所有。`)
+32 段动作、35 种表情和四档大小。右键角色 → 设置，可直接切换语言。点「关于与更新 → GitHub 源码」可打开[开源仓库](${base})。非官方爱好者作品，无内购、无订阅。原创代码采用 MIT 许可，按现状提供，不作担保。角色及第三方素材的权利归各自权利人所有。`)

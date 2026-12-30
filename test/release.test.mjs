@@ -7,6 +7,12 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {checkVersion,packagesByTarget,manifest,verifyArtifact} from '../scripts/release.mjs'
 
+test('release notes match the built action and expression catalog',()=>{
+  const {moves,faces}=JSON.parse(readFileSync('dist/catalog.json'))
+  const notes=execFileSync(process.execPath,['scripts/release-notes.mjs',checkVersion(),'xue160709/doraemon-desktop-pet'],{encoding:'utf8'})
+  assert.ok(notes.includes(`${moves.length} 段动作、${faces.length} 种表情`))
+})
+
 test('release rehearsal uses real, version-bound signatures for every target',()=>{
   const dir=mkdtempSync(join(tmpdir(),'pet-release-test-'))
   const version=checkVersion()
