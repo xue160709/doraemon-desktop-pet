@@ -1,13 +1,14 @@
 // The process that owns the backup must outlive an unexpected WebView/app
 // exit. Use a private pipe, no files, registry settings or input hooks.
-use super::{guard::Guard, publish_hand, AppHandle, Image, Mutex};
+use super::{guard::Guard, publish_hand, AppHandle, Image};
 use std::io::{Read, Write};
 use std::os::windows::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::time::Duration;
+use tauri::async_runtime::{self, Mutex};
 
 const FLAG: &str = "--round-cursor-guard";
-static GUARD: Mutex<Option<Guard>> = Mutex::new(None);
+static GUARD: Mutex<Option<Guard>> = Mutex::const_new(None);
 const RESTORE_TIMEOUT: Duration = Duration::from_secs(1);
 
 pub fn guard_mode() -> bool {
@@ -64,23 +65,25 @@ pub fn stop() {
 }
 
 pub fn toggle(app: AppHandle) {
-    // Don't stall the window thread during helper startup.
-    std::thread::spawn(move || {
-        let Ok(mut guard) = GUARD.try_lock() else {
-            return;
-        };
-        let result = if let Some(child) = guard.take() {
-            if child.stop(RESTORE_TIMEOUT) {
-                0
+    // A second click while the helper is starting still means "turn off".
+    // Queue it without blocking the window thread or losing the request.
+    async_runtime::spawn(async move {
+        let mut guard = GUARD.lock().await;
+        let _ = async_runtime::spawn_blocking(move || {
+            let result = if let Some(child) = guard.take() {
+                if child.stop(RESTORE_TIMEOUT) {
+                    0
+                } else {
+                    -2
+                }
+            } else if let Ok(child) = start() {
+                *guard = Some(child);
+                1
             } else {
-                -2
-            }
-        } else if let Ok(child) = start() {
-            *guard = Some(child);
-            1
-        } else {
-            -1
-        };
-        publish_hand(&app, result);
+                -1
+            };
+            publish_hand(&app, result);
+        })
+        .await;
     });
 }
